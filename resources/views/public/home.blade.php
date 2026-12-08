@@ -22,6 +22,25 @@
             },
         };
     </script>
+    <style>
+        .satset-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: #C9C5B9 #F8F7F3;
+        }
+        .satset-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .satset-scroll::-webkit-scrollbar-track {
+            background: #F8F7F3;
+        }
+        .satset-scroll::-webkit-scrollbar-thumb {
+            background-color: #C9C5B9;
+            border-radius: 9999px;
+        }
+        .satset-scroll::-webkit-scrollbar-thumb:hover {
+            background-color: #8B909B;
+        }
+    </style>
     @include('components.custom-select-assets')
 </head>
 <body class="bg-[#F5F4EF] text-[#141619] min-h-screen antialiased">
@@ -257,31 +276,33 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             <!-- Pricelist -->
             <section class="lg:col-span-7 bg-white border border-[#E3E1DA] rounded-2xl overflow-hidden flex flex-col">
-                <div class="px-5 py-4 border-b border-[#E3E1DA] bg-[#F8F7F3] flex items-center justify-between">
+                <div class="px-5 py-4 border-b border-[#E3E1DA] bg-[#F8F7F3] flex items-center justify-between gap-2 shrink-0">
                     <h2 class="text-sm font-bold text-[#141619]">Daftar Tarif Cetak &amp; Finishing</h2>
-                    <span class="text-[11px] text-[#575B64]">Harga transparan per satuan</span>
+                    <span class="text-[11px] text-[#575B64]">{{ $tariffs->count() }} layanan &bull; gulir daftar</span>
                 </div>
-                <div class="divide-y divide-[#EFECE5] flex-1 flex flex-col">
-                    @forelse ($tariffs as $tariff)
-                        <div class="px-5 py-3.5 flex-1 flex items-center justify-between gap-3 text-xs sm:text-sm">
-                            <div>
-                                <div class="font-semibold text-[#141619]">{{ $tariff->name }}</div>
-                                <div class="text-[11px] text-[#717680]">
-                                    {{ $tariff->category === 'FINISHING' ? 'Finishing / Jilid' : ($tariff->category === 'DELIVERY' ? 'Pengantaran Kampus Majalengka' : 'Layanan Cetak') }}
+                <div class="relative flex-1 min-h-[380px] max-h-[460px] lg:max-h-none">
+                    <div class="h-full lg:absolute lg:inset-0 overflow-y-auto divide-y divide-[#EFECE5] satset-scroll">
+                        @forelse ($tariffs as $tariff)
+                            <div class="px-5 py-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm hover:bg-[#FAF9F5] transition">
+                                <div>
+                                    <div class="font-semibold text-[#141619]">{{ $tariff->name }}</div>
+                                    <div class="text-[11px] text-[#717680]">
+                                        {{ $tariff->category === 'FINISHING' ? 'Finishing / Jilid' : ($tariff->category === 'DELIVERY' ? 'Pengantaran Kampus Majalengka' : 'Layanan Cetak') }}
+                                    </div>
+                                </div>
+                                <div class="text-right font-mono shrink-0">
+                                    @if ($tariff->category === 'DELIVERY' && $tariff->price === 0)
+                                        <span class="font-bold text-emerald-700">GRATIS</span>
+                                    @else
+                                        <span class="font-bold text-[#141619]">Rp {{ number_format($tariff->price, 0, ',', '.') }}</span>
+                                        <span class="text-xs text-[#717680]">/ {{ $tariff->unit_label }}</span>
+                                    @endif
                                 </div>
                             </div>
-                            <div class="text-right font-mono shrink-0">
-                                @if ($tariff->category === 'DELIVERY' && $tariff->price === 0)
-                                    <span class="font-bold text-emerald-700">GRATIS</span>
-                                @else
-                                    <span class="font-bold text-[#141619]">Rp {{ number_format($tariff->price, 0, ',', '.') }}</span>
-                                    <span class="text-xs text-[#717680]">/ {{ $tariff->unit_label }}</span>
-                                @endif
-                            </div>
-                        </div>
-                    @empty
-                        <div class="p-6 text-center text-xs text-[#717680] my-auto">Belum ada tarif aktif.</div>
-                    @endforelse
+                        @empty
+                            <div class="p-6 text-center text-xs text-[#717680]">Belum ada tarif aktif.</div>
+                        @endforelse
+                    </div>
                 </div>
             </section>
 
@@ -371,7 +392,7 @@
                     @endif
                 </div>
 
-                <div class="bg-white border border-[#E3E1DA] rounded-2xl p-5 flex-1 flex flex-col justify-between gap-4 text-xs sm:text-sm">
+                <div class="bg-white border border-[#E3E1DA] rounded-2xl p-5 flex flex-col justify-between gap-4 text-xs sm:text-sm">
                     <div class="space-y-4">
                         <h2 class="text-sm font-bold text-[#141619] border-b border-[#EFECE5] pb-2.5">Cara Order &amp; Lokasi Pengambilan</h2>
 
