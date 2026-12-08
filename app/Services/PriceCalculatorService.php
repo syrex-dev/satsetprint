@@ -33,6 +33,13 @@ class PriceCalculatorService
         if (! $printTariff) {
             $printTariff = PrintTariff::where('category', 'PRINT')
                 ->where('is_active', true)
+                ->where('code', "{$colorMode}_{$paperSize}")
+                ->first();
+        }
+
+        if (! $printTariff) {
+            $printTariff = PrintTariff::where('category', 'PRINT')
+                ->where('is_active', true)
                 ->where('color_mode', $colorMode)
                 ->first();
         }
@@ -47,23 +54,19 @@ class PriceCalculatorService
         $bindingType = strtoupper($order->binding_type ?: 'NONE');
 
         if ($bindingType !== 'NONE') {
-            $finishingCode = match ($bindingType) {
-                'LAKBAN' => 'BIND_LAKBAN',
-                'SPIRAL' => 'BIND_SPIRAL',
-                'LAMINATING' => 'LAMINATING',
-                default => null,
-            };
+            $finishingTariff = PrintTariff::where('category', 'FINISHING')
+                ->where('is_active', true)
+                ->whereIn('code', [$bindingType, 'BIND_'.$bindingType])
+                ->first();
 
-            if ($finishingCode) {
-                $finishingTariff = PrintTariff::where('code', $finishingCode)->where('is_active', true)->first();
-                if ($finishingTariff) {
-                    $finishingSubtotal = $bindingType === 'LAMINATING'
-                        ? $finishingTariff->price * max(1, $totalPages) * $copies
-                        : $finishingTariff->price * $copies;
-                    $finishingCostSubtotal = $bindingType === 'LAMINATING'
-                        ? $finishingTariff->cost_price * max(1, $totalPages) * $copies
-                        : $finishingTariff->cost_price * $copies;
-                }
+            if ($finishingTariff) {
+                $isPerPage = $bindingType === 'LAMINATING' || str_contains(strtolower((string) $finishingTariff->unit_label), 'lembar');
+                $finishingSubtotal = $isPerPage
+                    ? $finishingTariff->price * max(1, $totalPages) * $copies
+                    : $finishingTariff->price * $copies;
+                $finishingCostSubtotal = $isPerPage
+                    ? $finishingTariff->cost_price * max(1, $totalPages) * $copies
+                    : $finishingTariff->cost_price * $copies;
             }
         }
 
@@ -72,9 +75,10 @@ class PriceCalculatorService
         if (strtoupper((string) $order->pickup_method) === 'DELIVERY') {
             if ($overrideDeliveryFee !== null) {
                 $deliveryFee = max(0, $overrideDeliveryFee);
-            } elseif (in_array($order->delivery_campus, ['POLTEKMI', 'POLMAN'], true)) {
-                $deliveryTariff = PrintTariff::where('code', 'DELIVERY_'.$order->delivery_campus)
+            } elseif (! empty($order->delivery_campus) && $order->delivery_campus !== 'OTHER') {
+                $deliveryTariff = PrintTariff::where('category', 'DELIVERY')
                     ->where('is_active', true)
+                    ->whereIn('code', [$order->delivery_campus, 'DELIVERY_'.$order->delivery_campus])
                     ->first();
                 $deliveryFee = $deliveryTariff ? (int) $deliveryTariff->price : 0;
                 $deliveryCost = $deliveryTariff ? (int) $deliveryTariff->cost_price : 0;

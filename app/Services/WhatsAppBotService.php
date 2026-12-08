@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\ChatLog;
 use App\Models\PrintFile;
+use App\Models\PrintOption;
 use App\Models\PrintOrder;
 use App\Models\PrintTariff;
 use App\Models\Setting;
@@ -489,7 +490,36 @@ class WhatsAppBotService
 
     protected function hasPrintOptionKeywords(string $lowerText): bool
     {
-        return (bool) preg_match('/\b(bw|hitam putih|warna|color|a4|f4|a3|jilid|spiral|laminating|rangkap|copy|poltekmi|mardira|polman|manufaktur)\b/i', $lowerText);
+        if (preg_match('/\b(bw|hitam putih|warna|color|a4|f4|a3|jilid|spiral|laminating|rangkap|copy|poltekmi|mardira|polman|manufaktur)\b/i', $lowerText)) {
+            return true;
+        }
+
+        foreach (PrintOption::where('is_active', true)->get() as $option) {
+            foreach ($option->keywordList() as $kw) {
+                if (preg_match('/\b'.preg_quote($kw, '/').'\b/i', $lowerText)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    protected function matchDynamicOption(string $group, string $lowerText, string $default): string
+    {
+        $options = PrintOption::activeFor($group);
+        foreach ($options as $option) {
+            if ($group === PrintOption::GROUP_BINDING && $option->code === 'NONE') {
+                continue;
+            }
+            foreach ($option->keywordList() as $kw) {
+                if (preg_match('/\b'.preg_quote($kw, '/').'\b/i', $lowerText)) {
+                    return $option->code;
+                }
+            }
+        }
+
+        return $default;
     }
 
     protected function applyPrintOptions(
@@ -510,13 +540,17 @@ class WhatsAppBotService
             return $this->reply($phone, $order->id, "Draf order *#{$order->order_code}* telah dibatalkan. Kirim file baru kapan saja jika ingin mengulang.");
         }
 
-        $colorMode = str_contains($lower, 'warna') || str_contains($lower, 'color') ? 'COLOR' : 'BW';
+        $colorMode = str_contains($lower, 'warna') || str_contains($lower, 'color')
+            ? 'COLOR'
+            : $this->matchDynamicOption(PrintOption::GROUP_COLOR, $lower, 'BW');
 
         $paperSize = 'A4';
         if (str_contains($lower, 'f4') || str_contains($lower, 'folio')) {
             $paperSize = 'F4';
         } elseif (str_contains($lower, 'a3')) {
             $paperSize = 'A3';
+        } else {
+            $paperSize = $this->matchDynamicOption(PrintOption::GROUP_PAPER, $lower, 'A4');
         }
 
         $bindingType = 'NONE';
@@ -526,6 +560,8 @@ class WhatsAppBotService
             $bindingType = 'LAMINATING';
         } elseif (str_contains($lower, 'jilid') || str_contains($lower, 'lakban') || str_contains($lower, 'mika')) {
             $bindingType = 'LAKBAN';
+        } else {
+            $bindingType = $this->matchDynamicOption(PrintOption::GROUP_BINDING, $lower, 'NONE');
         }
 
         $copies = 1;
@@ -626,6 +662,11 @@ class WhatsAppBotService
             $campus = 'POLTEKMI';
         } elseif (preg_match('/\b(polman|manufaktur)\b/i', $lower)) {
             $campus = 'POLMAN';
+        } else {
+            $matchedDelivery = $this->matchDynamicOption(PrintOption::GROUP_DELIVERY, $lower, '');
+            if ($matchedDelivery !== '') {
+                $campus = $matchedDelivery;
+            }
         }
 
         $wantsDelivery = $campus !== null

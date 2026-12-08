@@ -124,6 +124,19 @@
                             <span class="sidebar-label truncate">Tarif &amp; Finishing</span>
                         </a>
 
+                        <a href="{{ route('admin.options.index') }}" title="CRUD Pilihan Dropdown (Kertas, Warna, Finishing, Antar)"
+                           class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.options.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="8" y1="6" x2="21" y2="6"/>
+                                <line x1="8" y1="12" x2="21" y2="12"/>
+                                <line x1="8" y1="18" x2="21" y2="18"/>
+                                <line x1="3" y1="6" x2="3.01" y2="6"/>
+                                <line x1="3" y1="12" x2="3.01" y2="12"/>
+                                <line x1="3" y1="18" x2="3.01" y2="18"/>
+                            </svg>
+                            <span class="sidebar-label truncate">Pilihan Dropdown</span>
+                        </a>
+
                         <a href="{{ route('admin.reports.index') }}" title="Laporan Laba Rugi & Omzet"
                            class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.reports.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
                             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

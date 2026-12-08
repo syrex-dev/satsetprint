@@ -335,16 +335,24 @@
                         <div>
                             <label for="calc-paper" class="block font-semibold text-[#141619] mb-1">Kertas</label>
                             <select id="calc-paper" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
-                                <option value="A4">A4</option>
-                                <option value="F4">F4 / Folio</option>
-                                <option value="A3">A3</option>
+                                @forelse (($paperOptions ?? collect()) as $opt)
+                                    <option value="{{ $opt->code }}">{{ $opt->label }}</option>
+                                @empty
+                                    <option value="A4">A4</option>
+                                    <option value="F4">F4 / Folio</option>
+                                    <option value="A3">A3</option>
+                                @endforelse
                             </select>
                         </div>
                         <div>
                             <label for="calc-color" class="block font-semibold text-[#141619] mb-1">Warna</label>
                             <select id="calc-color" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
-                                <option value="BW">Hitam Putih</option>
-                                <option value="COLOR">Warna</option>
+                                @forelse (($colorOptions ?? collect()) as $opt)
+                                    <option value="{{ $opt->code }}">{{ $opt->label }}</option>
+                                @empty
+                                    <option value="BW">Hitam Putih</option>
+                                    <option value="COLOR">Warna</option>
+                                @endforelse
                             </select>
                         </div>
                         <div>
@@ -362,10 +370,14 @@
                     <div>
                         <label for="calc-binding" class="block font-semibold text-[#141619] mb-1">Finishing / Jilid</label>
                         <select id="calc-binding" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
-                            <option value="NONE">Tanpa Jilid</option>
-                            <option value="LAKBAN">Jilid Lakban / Mika</option>
-                            <option value="SPIRAL">Jilid Spiral</option>
-                            <option value="LAMINATING">Laminating (per halaman)</option>
+                            @forelse (($bindingOptions ?? collect()) as $opt)
+                                <option value="{{ $opt->code }}">{{ $opt->label }}</option>
+                            @empty
+                                <option value="NONE">Tanpa Jilid</option>
+                                <option value="LAKBAN">Jilid Lakban / Mika</option>
+                                <option value="SPIRAL">Jilid Spiral</option>
+                                <option value="LAMINATING">Laminating (per halaman)</option>
+                            @endforelse
                         </select>
                     </div>
 
@@ -373,8 +385,13 @@
                         <label for="calc-delivery" class="block font-semibold text-[#141619] mb-1">Pengambilan / Antar Kampus</label>
                         <select id="calc-delivery" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
                             <option value="PICKUP">Ambil Sendiri di Toko</option>
-                            <option value="POLTEKMI">Antar ke Politeknik Mardira Indonesia (Majalengka)</option>
-                            <option value="POLMAN">Antar ke Politeknik Manufaktur Bandung (Majalengka)</option>
+                            @forelse (($deliveryOptions ?? collect()) as $opt)
+                                <option value="{{ $opt->code }}">{{ $opt->label }}</option>
+                            @empty
+                                <option value="POLTEKMI">Antar ke Politeknik Mardira Indonesia (Majalengka)</option>
+                                <option value="POLMAN">Antar ke Politeknik Manufaktur Bandung (Majalengka)</option>
+                            @endforelse
+                            <option value="OTHER">Antar Alamat Lain / Ojol</option>
                         </select>
                     </div>
 
@@ -548,10 +565,14 @@
 
     @php
         $tariffMap = $tariffs->mapWithKeys(fn ($t) => [$t->code => (int) $t->price]);
+        $printMatrix = $tariffs->where('category', 'PRINT')->mapWithKeys(fn ($t) => ["{$t->color_mode}_{$t->paper_size}" => (int) $t->price]);
+        $tariffUnitMap = $tariffs->mapWithKeys(fn ($t) => [$t->code => strtolower((string) $t->unit_label)]);
     @endphp
     <script>
         (() => {
             const tariffMap = @json($tariffMap);
+            const printMatrix = @json($printMatrix);
+            const tariffUnitMap = @json($tariffUnitMap);
             const paperEl = document.getElementById('calc-paper');
             const colorEl = document.getElementById('calc-color');
             const pagesEl = document.getElementById('calc-pages');
@@ -579,19 +600,27 @@
                 }
 
                 const printCode = `${color}_${paper}`;
-                const perPage = tariffMap[printCode] ?? (color === 'COLOR' ? 1500 : 500);
+                const perPage = printMatrix[printCode] ?? tariffMap[printCode] ?? (color === 'COLOR' ? 1500 : 500);
                 let total = pages * copies * perPage;
 
-                if (binding === 'LAKBAN') {
-                    total += (tariffMap['BIND_LAKBAN'] ?? 3000) * copies;
-                } else if (binding === 'SPIRAL') {
-                    total += (tariffMap['BIND_SPIRAL'] ?? 10000) * copies;
-                } else if (binding === 'LAMINATING') {
-                    total += (tariffMap['LAMINATING'] ?? 4000) * pages * copies;
+                if (binding && binding !== 'NONE') {
+                    const bindKey = tariffMap[binding] !== undefined ? binding : (tariffMap[`BIND_${binding}`] !== undefined ? `BIND_${binding}` : null);
+                    if (bindKey) {
+                        const bindPrice = tariffMap[bindKey];
+                        const isPerPage = binding === 'LAMINATING' || (tariffUnitMap[bindKey] || '').includes('lembar');
+                        total += isPerPage ? (bindPrice * pages * copies) : (bindPrice * copies);
+                    } else if (binding === 'LAKBAN') {
+                        total += 3000 * copies;
+                    } else if (binding === 'SPIRAL') {
+                        total += 10000 * copies;
+                    } else if (binding === 'LAMINATING') {
+                        total += 4000 * pages * copies;
+                    }
                 }
 
-                if (delivery === 'POLTEKMI' || delivery === 'POLMAN') {
-                    total += (tariffMap[`DELIVERY_${delivery}`] ?? 0);
+                if (delivery && delivery !== 'PICKUP' && delivery !== 'OTHER') {
+                    const delivPrice = tariffMap[delivery] ?? tariffMap[`DELIVERY_${delivery}`] ?? 0;
+                    total += delivPrice;
                 }
 
                 totalEl.textContent = 'Rp ' + total.toLocaleString('id-ID');

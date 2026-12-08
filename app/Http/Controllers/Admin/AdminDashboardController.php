@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\PrintFile;
+use App\Models\PrintOption;
 use App\Models\PrintOrder;
 use App\Models\PrintTariff;
 use App\Models\Setting;
@@ -19,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -77,6 +79,9 @@ class AdminDashboardController extends Controller
     {
         return view('admin.orders.create', [
             'tariffs' => PrintTariff::where('is_active', true)->get(),
+            'paperOptions' => PrintOption::activeFor(PrintOption::GROUP_PAPER),
+            'colorOptions' => PrintOption::activeFor(PrintOption::GROUP_COLOR),
+            'bindingOptions' => PrintOption::activeFor(PrintOption::GROUP_BINDING),
         ]);
     }
 
@@ -87,16 +92,20 @@ class AdminDashboardController extends Controller
         WhatsAppBotService $waBot,
     ): RedirectResponse {
         $maxKb = max(1024, (int) config('satset.upload.max_file_size_mb', 25) * 1024);
+        $validPapers = PrintOption::codesFor(PrintOption::GROUP_PAPER);
+        $validColors = PrintOption::codesFor(PrintOption::GROUP_COLOR);
+        $validBindings = array_values(array_unique(array_merge(['NONE'], PrintOption::codesFor(PrintOption::GROUP_BINDING))));
+        $validCampuses = array_values(array_unique(array_merge(['OTHER'], PrintOption::codesFor(PrintOption::GROUP_DELIVERY))));
 
         $validated = $request->validate([
             'customer_name' => ['required', 'string', 'max:120'],
             'customer_phone' => ['nullable', 'string', 'max:30'],
-            'paper_size' => ['required', 'string', 'in:A4,F4,A3'],
-            'color_mode' => ['required', 'string', 'in:BW,COLOR'],
+            'paper_size' => ['required', 'string', Rule::in($validPapers)],
+            'color_mode' => ['required', 'string', Rule::in($validColors)],
             'copies' => ['required', 'integer', 'min:1', 'max:500'],
-            'binding_type' => ['required', 'string', 'in:NONE,LAKBAN,SPIRAL,LAMINATING'],
+            'binding_type' => ['required', 'string', Rule::in($validBindings)],
             'pickup_method' => ['required', 'string', 'in:PICKUP,DELIVERY'],
-            'delivery_campus' => ['nullable', 'string', 'in:POLTEKMI,POLMAN,OTHER'],
+            'delivery_campus' => ['nullable', 'string', Rule::in($validCampuses)],
             'delivery_fee' => ['nullable', 'integer', 'min:0'],
             'delivery_address' => ['nullable', 'string', 'max:500'],
             'status' => ['required', 'string', 'in:PENDING_CONFIRMATION,QUEUED,PRINTING,READY'],
@@ -189,6 +198,9 @@ class AdminDashboardController extends Controller
 
         return view('admin.orders.show', [
             'order' => $order,
+            'paperOptions' => PrintOption::activeFor(PrintOption::GROUP_PAPER),
+            'colorOptions' => PrintOption::activeFor(PrintOption::GROUP_COLOR),
+            'bindingOptions' => PrintOption::activeFor(PrintOption::GROUP_BINDING),
         ]);
     }
 
@@ -291,13 +303,18 @@ class AdminDashboardController extends Controller
 
     public function updateDetails(Request $request, PrintOrder $order, PriceCalculatorService $calculator): RedirectResponse
     {
+        $validPapers = PrintOption::codesFor(PrintOption::GROUP_PAPER);
+        $validColors = PrintOption::codesFor(PrintOption::GROUP_COLOR);
+        $validBindings = array_values(array_unique(array_merge(['NONE'], PrintOption::codesFor(PrintOption::GROUP_BINDING))));
+        $validCampuses = array_values(array_unique(array_merge(['OTHER'], PrintOption::codesFor(PrintOption::GROUP_DELIVERY))));
+
         $validated = $request->validate([
-            'paper_size' => ['required', 'string', 'in:A4,F4,A3'],
-            'color_mode' => ['required', 'string', 'in:BW,COLOR'],
+            'paper_size' => ['required', 'string', Rule::in($validPapers)],
+            'color_mode' => ['required', 'string', Rule::in($validColors)],
             'copies' => ['required', 'integer', 'min:1', 'max:500'],
-            'binding_type' => ['required', 'string', 'in:NONE,LAKBAN,SPIRAL,LAMINATING'],
+            'binding_type' => ['required', 'string', Rule::in($validBindings)],
             'pickup_method' => ['nullable', 'string', 'in:PICKUP,DELIVERY'],
-            'delivery_campus' => ['nullable', 'string', 'in:POLTEKMI,POLMAN,OTHER'],
+            'delivery_campus' => ['nullable', 'string', Rule::in($validCampuses)],
             'delivery_fee' => ['nullable', 'integer', 'min:0'],
             'delivery_address' => ['nullable', 'string', 'max:500'],
             'total_pages' => ['nullable', 'integer', 'min:1', 'max:5000'],

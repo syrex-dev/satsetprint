@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AdminAccountController;
 use App\Http\Controllers\Admin\AdminChatController;
 use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminOptionController;
 use App\Http\Controllers\Admin\AdminReportController;
 use App\Http\Controllers\Admin\AdminSettingController;
 use App\Http\Controllers\Admin\AdminTariffController;
@@ -44,6 +45,11 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::patch('/tariffs', [AdminTariffController::class, 'bulkUpdate'])->name('tariffs.bulk-update');
     Route::patch('/tariffs/{tariff}', [AdminTariffController::class, 'update'])->name('tariffs.update');
     Route::delete('/tariffs/{tariff}', [AdminTariffController::class, 'destroy'])->name('tariffs.destroy');
+
+    Route::get('/options', [AdminOptionController::class, 'index'])->name('options.index');
+    Route::post('/options', [AdminOptionController::class, 'store'])->name('options.store');
+    Route::patch('/options', [AdminOptionController::class, 'bulkUpdate'])->name('options.bulk-update');
+    Route::delete('/options/{option}', [AdminOptionController::class, 'destroy'])->name('options.destroy');
 
     Route::get('/chats', [AdminChatController::class, 'index'])->name('chats.index');
     Route::get('/chats/{session}/messages', [AdminChatController::class, 'messages'])->name('chats.messages');

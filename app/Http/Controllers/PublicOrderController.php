@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
+use App\Models\PrintOption;
 use App\Models\PrintOrder;
 use App\Models\PrintTariff;
 use App\Models\Setting;
@@ -60,6 +61,10 @@ class PublicOrderController extends Controller
         return view('public.home', [
             'setting' => $setting,
             'tariffs' => $tariffs,
+            'paperOptions' => PrintOption::activeFor(PrintOption::GROUP_PAPER),
+            'colorOptions' => PrintOption::activeFor(PrintOption::GROUP_COLOR),
+            'bindingOptions' => PrintOption::activeFor(PrintOption::GROUP_BINDING),
+            'deliveryOptions' => PrintOption::activeFor(PrintOption::GROUP_DELIVERY),
             'deliveryTariffs' => $deliveryTariffs,
             'searchCode' => $cleanCode,
             'trackedOrder' => $trackedOrder,

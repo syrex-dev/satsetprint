@@ -93,17 +93,22 @@ class PrintOrder extends Model
 
     public function colorLabel(): string
     {
-        return $this->color_mode === 'COLOR' ? 'Warna' : 'Hitam Putih';
+        $fallback = $this->color_mode === 'COLOR' ? 'Warna' : ($this->color_mode === 'BW' ? 'Hitam Putih' : $this->color_mode);
+
+        return PrintOption::labelFor(PrintOption::GROUP_COLOR, $this->color_mode, $fallback);
     }
 
     public function bindingLabel(): string
     {
-        return match ($this->binding_type) {
+        $fallback = match ($this->binding_type) {
             'LAKBAN' => 'Jilid Lakban',
             'SPIRAL' => 'Jilid Spiral',
             'LAMINATING' => 'Laminating',
-            default => 'Tanpa Jilid',
+            'NONE', '', null => 'Tanpa Jilid',
+            default => $this->binding_type,
         };
+
+        return PrintOption::labelFor(PrintOption::GROUP_BINDING, $this->binding_type ?: 'NONE', $fallback);
     }
 
     /**
@@ -111,11 +116,20 @@ class PrintOrder extends Model
      */
     public static function campusOptions(): array
     {
-        return [
-            'POLTEKMI' => 'Politeknik Mardira Indonesia (Majalengka)',
-            'POLMAN' => 'Politeknik Manufaktur Bandung (Majalengka)',
-            'OTHER' => 'Alamat Lain / Ojol',
-        ];
+        $dynamic = PrintOption::activeFor(PrintOption::GROUP_DELIVERY)
+            ->pluck('label', 'code')
+            ->all();
+
+        if (empty($dynamic)) {
+            $dynamic = [
+                'POLTEKMI' => 'Politeknik Mardira Indonesia (Majalengka)',
+                'POLMAN' => 'Politeknik Manufaktur Bandung (Majalengka)',
+            ];
+        }
+
+        $dynamic['OTHER'] = 'Alamat Lain / Ojol';
+
+        return $dynamic;
     }
 
     public function campusLabel(): string
@@ -124,12 +138,17 @@ class PrintOrder extends Model
             return 'Ambil di Toko';
         }
 
-        return match ($this->delivery_campus) {
+        if ($this->delivery_campus === 'OTHER') {
+            return 'Alamat Lain / Ojol';
+        }
+
+        $fallback = match ($this->delivery_campus) {
             'POLTEKMI' => 'Politeknik Mardira Indonesia (Majalengka)',
             'POLMAN' => 'Politeknik Manufaktur Bandung (Majalengka)',
-            'OTHER' => 'Alamat Lain / Ojol',
-            default => 'Antar / Pengiriman',
+            default => $this->delivery_campus ?: 'Antar / Pengiriman',
         };
+
+        return PrintOption::labelFor(PrintOption::GROUP_DELIVERY, $this->delivery_campus, $fallback);
     }
 
     public function campusShortLabel(): string
@@ -138,11 +157,14 @@ class PrintOrder extends Model
             return 'Ambil di Toko';
         }
 
+        if ($this->delivery_campus === 'OTHER') {
+            return 'Antar Lainnya';
+        }
+
         return match ($this->delivery_campus) {
             'POLTEKMI' => 'Poltekmi Majalengka',
             'POLMAN' => 'Polman Majalengka',
-            'OTHER' => 'Antar Lainnya',
-            default => 'Antar',
+            default => PrintOption::labelFor(PrintOption::GROUP_DELIVERY, $this->delivery_campus, $this->delivery_campus ?: 'Antar'),
         };
     }
 

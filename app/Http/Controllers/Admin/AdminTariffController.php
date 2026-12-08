@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\PrintOption;
 use App\Models\PrintTariff;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -16,6 +17,8 @@ class AdminTariffController extends Controller
     {
         return view('admin.tariffs', [
             'tariffs' => PrintTariff::orderBy('sort_order')->orderBy('id')->get(),
+            'paperOptions' => PrintOption::activeFor(PrintOption::GROUP_PAPER),
+            'colorOptions' => PrintOption::activeFor(PrintOption::GROUP_COLOR),
         ]);
     }
 

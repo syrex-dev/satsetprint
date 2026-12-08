@@ -9,7 +9,11 @@
             <p class="text-xs sm:text-sm text-[#575B64] mt-0.5">Seret ikon <strong>&#8942;&#8942;</strong> di kiri baris untuk mengatur urutan tampil di Bot WA &amp; web publik, atau edit tarif lalu klik <strong>Simpan Semua</strong>.</p>
         </div>
 
-        <div class="flex items-center gap-2 self-start sm:self-auto">
+        <div class="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+            <a href="{{ route('admin.options.index') }}"
+               class="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] text-xs font-semibold transition">
+                <span>Kelola Pilihan Kertas &amp; Warna</span>
+            </a>
             <button type="button" onclick="document.getElementById('add-tariff-panel').classList.toggle('hidden')"
                     class="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] text-xs font-semibold cursor-pointer transition">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -59,17 +63,18 @@
                     <label for="new-paper" class="block font-semibold text-[#141619] mb-1">Kertas</label>
                     <select id="new-paper" name="paper_size" class="w-full min-h-[40px] px-2.5 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
                         <option value="ANY">Semua</option>
-                        <option value="A4">A4</option>
-                        <option value="F4">F4</option>
-                        <option value="A3">A3</option>
+                        @foreach (($paperOptions ?? collect()) as $opt)
+                            <option value="{{ $opt->code }}">{{ $opt->label }}</option>
+                        @endforeach
                     </select>
                 </div>
                 <div>
                     <label for="new-color" class="block font-semibold text-[#141619] mb-1">Warna</label>
                     <select id="new-color" name="color_mode" class="w-full min-h-[40px] px-2.5 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
                         <option value="ANY">Semua</option>
-                        <option value="BW">Hitam Putih</option>
-                        <option value="COLOR">Warna</option>
+                        @foreach (($colorOptions ?? collect()) as $opt)
+                            <option value="{{ $opt->code }}">{{ $opt->label }}</option>
+                        @endforeach
                     </select>
                 </div>
             </div>

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\PrintFile;
+use App\Models\PrintOption;
 use App\Models\PrintOrder;
 use App\Models\PrintTariff;
 use App\Models\Setting;
@@ -704,5 +705,102 @@ class AdminDashboardTest extends TestCase
         $this->assertSame('08.00 - 20.00 WIB', $setting->business_hours);
         $this->assertTrue($setting->is_force_closed);
         $this->assertFalse($setting->isStoreOpen());
+    }
+
+    public function test_admin_can_crud_dropdown_options_and_use_them_in_orders_and_public_calculator(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)->get('/admin/options')->assertStatus(200)->assertSee('F4 / Folio');
+
+        // Create custom paper, color, binding, and delivery options
+        $this->actingAs($admin)->post('/admin/options', [
+            'group' => 'PAPER',
+            'code' => '4R',
+            'label' => 'Cetak Foto 4R',
+            'keywords' => '4r,foto 4r',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post('/admin/options', [
+            'group' => 'COLOR',
+            'code' => 'GLOSSY',
+            'label' => 'Kertas Glossy',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post('/admin/options', [
+            'group' => 'BINDING',
+            'code' => 'STAPLES',
+            'label' => 'Steples Tengah',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post('/admin/options', [
+            'group' => 'DELIVERY',
+            'code' => 'UNMA',
+            'label' => 'Antar ke Universitas Majalengka',
+            'keywords' => 'unma',
+        ])->assertRedirect();
+
+        // Newly added options appear dynamically in public calculator, tariffs, and order creation
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertSee('Cetak Foto 4R')
+            ->assertSee('Kertas Glossy')
+            ->assertSee('Steples Tengah')
+            ->assertSee('Antar ke Universitas Majalengka');
+
+        $this->actingAs($admin)->get('/admin/tariffs')->assertStatus(200)->assertSee('Cetak Foto 4R');
+        $this->actingAs($admin)->get('/admin/orders/create')->assertStatus(200)->assertSee('Steples Tengah');
+
+        // Matching tariff + creating order with dynamic custom options works cleanly
+        PrintTariff::create([
+            'code' => 'GLOSSY_4R',
+            'name' => 'Foto Glossy 4R',
+            'category' => 'PRINT',
+            'paper_size' => '4R',
+            'color_mode' => 'GLOSSY',
+            'unit_label' => 'lembar',
+            'price' => 3500,
+            'cost_price' => 1000,
+            'is_active' => true,
+            'sort_order' => 40,
+        ]);
+
+        $this->actingAs($admin)->post('/admin/orders', [
+            'customer_name' => 'Pembeli Foto',
+            'paper_size' => '4R',
+            'color_mode' => 'GLOSSY',
+            'copies' => 2,
+            'binding_type' => 'STAPLES',
+            'pickup_method' => 'DELIVERY',
+            'delivery_campus' => 'UNMA',
+            'status' => 'QUEUED',
+            'payment_status' => 'UNPAID',
+            'manual_pages' => 1,
+        ])->assertRedirect();
+
+        $order = PrintOrder::where('customer_name', 'Pembeli Foto')->firstOrFail();
+        $this->assertSame('4R', $order->paper_size);
+        $this->assertSame(7000, $order->effectivePrice());
+        $this->assertSame('Kertas Glossy', $order->colorLabel());
+        $this->assertSame('Steples Tengah', $order->bindingLabel());
+        $this->assertSame('Antar ke Universitas Majalengka', $order->campusLabel());
+
+        // Bulk update & delete option
+        $opt = PrintOption::where('group', 'PAPER')->where('code', '4R')->firstOrFail();
+        $this->actingAs($admin)->patch('/admin/options', [
+            'active_group' => 'PAPER',
+            'options' => [
+                $opt->id => [
+                    'label' => 'Cetak Foto 4R Pro',
+                    'keywords' => '4r,foto',
+                    'sort_order' => 5,
+                    'is_active' => 1,
+                ],
+            ],
+        ])->assertRedirect();
+        $this->assertSame('Cetak Foto 4R Pro', $opt->fresh()->label);
+
+        $this->actingAs($admin)->delete("/admin/options/{$opt->id}")->assertRedirect();
+        $this->assertDatabaseMissing('print_options', ['id' => $opt->id]);
     }
 }

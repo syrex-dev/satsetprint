@@ -24,6 +24,9 @@ class DatabaseSeeder extends Seeder
         );
 
         Setting::current();
-        $this->call(PrintTariffSeeder::class);
+        $this->call([
+            PrintTariffSeeder::class,
+            PrintOptionSeeder::class,
+        ]);
     }
 }

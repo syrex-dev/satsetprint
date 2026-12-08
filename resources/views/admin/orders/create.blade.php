@@ -43,16 +43,24 @@
             <div>
                 <label for="paper_size" class="block font-semibold text-[#141619] mb-1.5">Ukuran Kertas</label>
                 <select id="paper_size" name="paper_size" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
-                    <option value="A4" @selected(old('paper_size') === 'A4')>A4</option>
-                    <option value="F4" @selected(old('paper_size') === 'F4')>F4</option>
-                    <option value="A3" @selected(old('paper_size') === 'A3')>A3</option>
+                    @forelse (($paperOptions ?? collect()) as $opt)
+                        <option value="{{ $opt->code }}" @selected(old('paper_size') === $opt->code)>{{ $opt->label }}</option>
+                    @empty
+                        <option value="A4" @selected(old('paper_size') === 'A4')>A4</option>
+                        <option value="F4" @selected(old('paper_size') === 'F4')>F4</option>
+                        <option value="A3" @selected(old('paper_size') === 'A3')>A3</option>
+                    @endforelse
                 </select>
             </div>
             <div>
                 <label for="color_mode" class="block font-semibold text-[#141619] mb-1.5">Warna</label>
                 <select id="color_mode" name="color_mode" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
-                    <option value="BW" @selected(old('color_mode') === 'BW')>Hitam Putih</option>
-                    <option value="COLOR" @selected(old('color_mode') === 'COLOR')>Warna</option>
+                    @forelse (($colorOptions ?? collect()) as $opt)
+                        <option value="{{ $opt->code }}" @selected(old('color_mode') === $opt->code)>{{ $opt->label }}</option>
+                    @empty
+                        <option value="BW" @selected(old('color_mode') === 'BW')>Hitam Putih</option>
+                        <option value="COLOR" @selected(old('color_mode') === 'COLOR')>Warna</option>
+                    @endforelse
                 </select>
             </div>
             <div>
@@ -63,10 +71,14 @@
             <div>
                 <label for="binding_type" class="block font-semibold text-[#141619] mb-1.5">Finishing / Jilid</label>
                 <select id="binding_type" name="binding_type" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
-                    <option value="NONE">Tanpa Jilid</option>
-                    <option value="LAKBAN">Jilid Lakban</option>
-                    <option value="SPIRAL">Jilid Spiral</option>
-                    <option value="LAMINATING">Laminating</option>
+                    @forelse (($bindingOptions ?? collect()) as $opt)
+                        <option value="{{ $opt->code }}" @selected(old('binding_type') === $opt->code)>{{ $opt->label }}</option>
+                    @empty
+                        <option value="NONE">Tanpa Jilid</option>
+                        <option value="LAKBAN">Jilid Lakban</option>
+                        <option value="SPIRAL">Jilid Spiral</option>
+                        <option value="LAMINATING">Laminating</option>
+                    @endforelse
                 </select>
             </div>
         </div>
@@ -175,6 +187,9 @@
 @php
     $tariffPriceMap = isset($tariffs) ? $tariffs->mapWithKeys(fn ($t) => [$t->code => (int) $t->price]) : collect();
     $tariffCostMap = isset($tariffs) ? $tariffs->mapWithKeys(fn ($t) => [$t->code => (int) ($t->cost_price ?? 0)]) : collect();
+    $tariffUnitMap = isset($tariffs) ? $tariffs->mapWithKeys(fn ($t) => [$t->code => strtolower((string) $t->unit_label)]) : collect();
+    $printPriceMatrix = isset($tariffs) ? $tariffs->where('category', 'PRINT')->mapWithKeys(fn ($t) => ["{$t->color_mode}_{$t->paper_size}" => (int) $t->price]) : collect();
+    $printCostMatrix = isset($tariffs) ? $tariffs->where('category', 'PRINT')->mapWithKeys(fn ($t) => ["{$t->color_mode}_{$t->paper_size}" => (int) ($t->cost_price ?? 0)]) : collect();
 @endphp
 <script>
 (() => {
@@ -199,6 +214,9 @@
 
     const tariffMap = @json($tariffPriceMap);
     const costMap = @json($tariffCostMap);
+    const unitMap = @json($tariffUnitMap);
+    const printPriceMatrix = @json($printPriceMatrix);
+    const printCostMatrix = @json($printCostMatrix);
     const paperEl = document.getElementById('paper_size');
     const colorEl = document.getElementById('color_mode');
     const copiesEl = document.getElementById('copies');
@@ -227,28 +245,28 @@
         const finalOverride = finalEl.value !== '' ? Math.max(0, parseInt(finalEl.value, 10)) : null;
         const costOverride = finalCostEl && finalCostEl.value !== '' ? Math.max(0, parseInt(finalCostEl.value, 10)) : null;
 
-        const perPage = tariffMap[`${color}_${paper}`] ?? (color === 'COLOR' ? 1500 : 500);
-        const perPageCost = costMap[`${color}_${paper}`] ?? 0;
+        const printCode = `${color}_${paper}`;
+        const perPage = printPriceMatrix[printCode] ?? tariffMap[printCode] ?? (color === 'COLOR' ? 1500 : 500);
+        const perPageCost = printCostMatrix[printCode] ?? costMap[printCode] ?? 0;
         let calc = pages * copies * perPage;
         let costCalc = pages * copies * perPageCost;
-        if (binding === 'LAKBAN') {
-            calc += (tariffMap['BIND_LAKBAN'] ?? 3000) * copies;
-            costCalc += (costMap['BIND_LAKBAN'] ?? 0) * copies;
-        } else if (binding === 'SPIRAL') {
-            calc += (tariffMap['BIND_SPIRAL'] ?? 10000) * copies;
-            costCalc += (costMap['BIND_SPIRAL'] ?? 0) * copies;
-        } else if (binding === 'LAMINATING') {
-            calc += (tariffMap['LAMINATING'] ?? 4000) * pages * copies;
-            costCalc += (costMap['LAMINATING'] ?? 0) * pages * copies;
+        if (binding && binding !== 'NONE') {
+            const bindKey = tariffMap[binding] !== undefined ? binding : (tariffMap[`BIND_${binding}`] !== undefined ? `BIND_${binding}` : null);
+            if (bindKey) {
+                const isPerPage = binding === 'LAMINATING' || (unitMap[bindKey] || '').includes('lembar');
+                calc += isPerPage ? (tariffMap[bindKey] * pages * copies) : (tariffMap[bindKey] * copies);
+                costCalc += isPerPage ? ((costMap[bindKey] ?? 0) * pages * copies) : ((costMap[bindKey] ?? 0) * copies);
+            }
         }
 
         let deliveryFee = 0;
         if (pickupEl && pickupEl.value === 'DELIVERY') {
             if (deliveryFeeEl && deliveryFeeEl.value !== '') {
                 deliveryFee = Math.max(0, parseInt(deliveryFeeEl.value, 10));
-            } else if (campusEl) {
-                deliveryFee = tariffMap[`DELIVERY_${campusEl.value}`] ?? 0;
-                costCalc += costMap[`DELIVERY_${campusEl.value}`] ?? 0;
+            } else if (campusEl && campusEl.value !== 'OTHER') {
+                const delivKey = tariffMap[campusEl.value] !== undefined ? campusEl.value : `DELIVERY_${campusEl.value}`;
+                deliveryFee = tariffMap[delivKey] ?? 0;
+                costCalc += costMap[delivKey] ?? 0;
             }
             calc += deliveryFee;
         }

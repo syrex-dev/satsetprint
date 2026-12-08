@@ -290,17 +290,26 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label for="paper_size" class="block text-[#141619] font-semibold mb-1.5">Ukuran Kertas</label>
+                        @php $pOpts = ($paperOptions ?? collect()); @endphp
                         <select id="paper_size" name="paper_size" class="w-full min-h-[40px] px-2.5 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
-                            @foreach (['A4', 'F4', 'A3'] as $sz)
-                                <option value="{{ $sz }}" @selected($order->paper_size === $sz)>{{ $sz }}</option>
+                            @foreach ($pOpts as $opt)
+                                <option value="{{ $opt->code }}" @selected($order->paper_size === $opt->code)>{{ $opt->label }}</option>
                             @endforeach
+                            @if ($order->paper_size && ! $pOpts->contains('code', $order->paper_size))
+                                <option value="{{ $order->paper_size }}" selected>{{ $order->paper_size }}</option>
+                            @endif
                         </select>
                     </div>
                     <div>
                         <label for="color_mode" class="block text-[#141619] font-semibold mb-1.5">Warna</label>
+                        @php $cOpts = ($colorOptions ?? collect()); @endphp
                         <select id="color_mode" name="color_mode" class="w-full min-h-[40px] px-2.5 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
-                            <option value="BW" @selected($order->color_mode === 'BW')>Hitam Putih</option>
-                            <option value="COLOR" @selected($order->color_mode === 'COLOR')>Warna</option>
+                            @foreach ($cOpts as $opt)
+                                <option value="{{ $opt->code }}" @selected($order->color_mode === $opt->code)>{{ $opt->label }}</option>
+                            @endforeach
+                            @if ($order->color_mode && ! $cOpts->contains('code', $order->color_mode))
+                                <option value="{{ $order->color_mode }}" selected>{{ $order->colorLabel() }}</option>
+                            @endif
                         </select>
                     </div>
                 </div>
@@ -320,11 +329,14 @@
 
                 <div>
                     <label for="binding_type" class="block text-[#141619] font-semibold mb-1.5">Finishing / Jilid</label>
+                    @php $bOpts = ($bindingOptions ?? collect()); @endphp
                     <select id="binding_type" name="binding_type" class="w-full min-h-[40px] px-2.5 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
-                        <option value="NONE" @selected($order->binding_type === 'NONE')>Tanpa Jilid</option>
-                        <option value="LAKBAN" @selected($order->binding_type === 'LAKBAN')>Jilid Lakban</option>
-                        <option value="SPIRAL" @selected($order->binding_type === 'SPIRAL')>Jilid Spiral</option>
-                        <option value="LAMINATING" @selected($order->binding_type === 'LAMINATING')>Laminating</option>
+                        @foreach ($bOpts as $opt)
+                            <option value="{{ $opt->code }}" @selected($order->binding_type === $opt->code)>{{ $opt->label }}</option>
+                        @endforeach
+                        @if ($order->binding_type && ! $bOpts->contains('code', $order->binding_type))
+                            <option value="{{ $order->binding_type }}" selected>{{ $order->bindingLabel() }}</option>
+                        @endif
                     </select>
                 </div>
 
