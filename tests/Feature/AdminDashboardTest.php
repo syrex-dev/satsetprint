@@ -389,7 +389,16 @@ class AdminDashboardTest extends TestCase
             'status' => OrderStatus::COMPLETED,
             'payment_status' => PaymentStatus::PAID,
         ]);
-        PrintOrder::whereKey($oldOrder->id)->update(['updated_at' => now()->subDays(45)]);
+        PrintOrder::whereKey($oldOrder->id)->update(['updated_at' => now()->subHours(26)]);
+
+        $recentOrder = PrintOrder::create([
+            'order_code' => 'SSP-261101-002',
+            'customer_name' => 'Baru Selesai',
+            'customer_phone' => '628111111112',
+            'status' => OrderStatus::COMPLETED,
+            'payment_status' => PaymentStatus::PAID,
+        ]);
+        PrintOrder::whereKey($recentOrder->id)->update(['completed_at' => now()->subHours(3), 'updated_at' => now()->subHours(3)]);
 
         Storage::disk('local')->put('print-files/SSP-261101-001/old.pdf', '%PDF-1.4');
         PrintFile::create([
@@ -402,8 +411,20 @@ class AdminDashboardTest extends TestCase
             'page_count' => 1,
         ]);
 
-        $this->artisan('satset:prune-files --days=30')->assertExitCode(0);
+        Storage::disk('local')->put('print-files/SSP-261101-002/recent.pdf', '%PDF-1.4');
+        PrintFile::create([
+            'print_order_id' => $recentOrder->id,
+            'original_name' => 'recent.pdf',
+            'stored_path' => 'print-files/SSP-261101-002/recent.pdf',
+            'mime_type' => 'application/pdf',
+            'extension' => 'pdf',
+            'file_size' => 8,
+            'page_count' => 1,
+        ]);
+
+        $this->artisan('satset:prune-files')->assertExitCode(0);
         Storage::disk('local')->assertMissing('print-files/SSP-261101-001/old.pdf');
+        Storage::disk('local')->assertExists('print-files/SSP-261101-002/recent.pdf');
 
         // Webhook secret via header
         config(['satset.whatsapp.webhook_secret' => 'rahasia-prod']);

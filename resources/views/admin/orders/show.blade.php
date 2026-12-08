@@ -154,8 +154,11 @@
 
             <!-- Files List -->
             <section class="bg-white border border-[#E3E1DA] rounded-xl p-4 sm:p-5 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                    <h2 class="text-xs font-bold uppercase text-[#575B64] tracking-wider">File Dokumen ({{ $order->files->count() }})</h2>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xs font-bold uppercase text-[#575B64] tracking-wider">File Dokumen ({{ $order->files->count() }})</h2>
+                        <p class="text-[11px] text-[#717680]">File otomatis dihapus dari server 1 hari setelah order Selesai/Dibatalkan.</p>
+                    </div>
                     <div class="flex items-center gap-3">
                         <span class="text-xs font-mono font-semibold text-[#141619] tabular-nums">{{ $order->total_pages }} halaman total</span>
                         <button type="button" onclick="document.getElementById('add-files-form').classList.toggle('hidden')"
@@ -197,24 +200,31 @@
                                 </div>
                             </div>
 
+                            @php $fileExists = \Illuminate\Support\Facades\Storage::disk('local')->exists($file->stored_path); @endphp
                             <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
-                                <a href="{{ route('admin.files.preview', $file) }}" target="_blank"
-                                   class="flex-1 sm:flex-none min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] text-[#141619] font-semibold transition">
-                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
-                                        <circle cx="12" cy="12" r="3"/>
-                                    </svg>
-                                    <span>Preview</span>
-                                </a>
-                                <a href="{{ route('admin.files.download', $file) }}"
-                                   class="flex-1 sm:flex-none min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141619] hover:bg-[#272A30] text-white font-semibold transition">
-                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                                        <polyline points="7 10 12 15 17 10"/>
-                                        <line x1="12" y1="15" x2="12" y2="3"/>
-                                    </svg>
-                                    <span>Download</span>
-                                </a>
+                                @if ($fileExists)
+                                    <a href="{{ route('admin.files.preview', $file) }}" target="_blank"
+                                       class="flex-1 sm:flex-none min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] text-[#141619] font-semibold transition">
+                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                                            <circle cx="12" cy="12" r="3"/>
+                                        </svg>
+                                        <span>Preview</span>
+                                    </a>
+                                    <a href="{{ route('admin.files.download', $file) }}"
+                                       class="flex-1 sm:flex-none min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141619] hover:bg-[#272A30] text-white font-semibold transition">
+                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                            <polyline points="7 10 12 15 17 10"/>
+                                            <line x1="12" y1="15" x2="12" y2="3"/>
+                                        </svg>
+                                        <span>Download</span>
+                                    </a>
+                                @else
+                                    <span class="px-2.5 py-1 rounded-md bg-stone-100 border border-stone-200 text-[11px] font-medium text-[#717680]">
+                                        File dibersihkan otomatis
+                                    </span>
+                                @endif
                                 <form action="{{ route('admin.orders.files.destroy', [$order, $file]) }}" method="POST"
                                       data-confirm="Hapus file &quot;{{ $file->original_name }}&quot; dari order ini?"
                                       data-confirm-title="Hapus Dokumen"
