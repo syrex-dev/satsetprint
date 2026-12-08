@@ -418,7 +418,7 @@
                                 <option value="POLTEKMI">Antar ke Politeknik Mardira Indonesia (Majalengka)</option>
                                 <option value="POLMAN">Antar ke Politeknik Manufaktur Bandung (Majalengka)</option>
                             @endforelse
-                            <option value="OTHER">Antar Alamat Lain / Ojol</option>
+                            <option value="OTHER">Antar / Delivery (Lokasi Lainnya)</option>
                         </select>
                     </div>
 

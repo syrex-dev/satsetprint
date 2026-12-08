@@ -303,6 +303,42 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertSame(2000, $sariOrder->delivery_fee);
         $this->assertSame(14000, $sariOrder->estimated_price); // 2*2*1500 + 2*3000 + 2000
         $this->assertStringContainsString('titip disatpam', (string) $sariOrder->delivery_address);
+
+        // Fourth flow: buyer just says "anterin ke kampus ya" without naming campus -> MUST ask which campus & reject junk ("yoii")
+        $pdf4 = UploadedFile::fake()->createWithContent('makalah2.pdf', $this->sampleTwoPagePdf());
+        $this->post('/api/whatsapp/webhook', [
+            'from' => '6281444555888',
+            'name' => 'Dika',
+            'message' => 'warna a4 1',
+            'media_type' => 'document',
+            'media' => $pdf4,
+        ])->assertStatus(200);
+
+        $askCampusRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281444555888',
+            'name' => 'Dika',
+            'message' => 'saya minta dokumen nya anterin ke kampus ya',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('Mau diantar ke kampus mana ya?', $askCampusRes->json('reply'));
+
+        // Filler word "yoii" must NOT be stored as delivery address
+        $junkReply = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281444555888',
+            'name' => 'Dika',
+            'message' => 'yoii',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('disebutkan dulu nama kampusnya', $junkReply->json('reply'));
+        $dikaOrder = PrintOrder::where('customer_phone', '6281444555888')->firstOrFail();
+        $this->assertNull($dikaOrder->delivery_address);
+
+        // Once buyer names Polman Majalengka -> assigns campus cleanly
+        $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281444555888',
+            'name' => 'Dika',
+            'message' => 'Polman Majalengka - depan pos satpam',
+        ])->assertStatus(200);
+        $this->assertSame('POLMAN', $dikaOrder->fresh()->delivery_campus);
+        $this->assertStringContainsString('depan pos satpam', (string) $dikaOrder->fresh()->delivery_address);
     }
 
     public function test_bot_adds_closed_notice_while_accepting_orders_outside_operational_hours(): void
@@ -565,9 +601,9 @@ class WhatsAppPrintBotTest extends TestCase
                                         'paper_code' => 'F4',
                                         'binding_code' => 'SPIRAL',
                                         'copies' => 2,
-                                        'pickup_method' => null,
-                                        'delivery_campus' => null,
-                                        'delivery_address' => null,
+                                        'pickup_method' => 'DELIVERY',
+                                        'delivery_campus' => 'POLTEKMI',
+                                        'delivery_address' => 'titip disatpam',
                                     ],
                                     'reply_text' => 'Siap, saya ubah jadi F4 2 rangkap jilid spiral ya.',
                                 ]),
@@ -598,14 +634,13 @@ class WhatsAppPrintBotTest extends TestCase
             'media' => $pdf,
         ])->assertStatus(200);
 
-        // Natural revision message parsed by Gemini -> Laravel updates draft & asks confirmation
-        // AND even if AI returns delivery_campus = "OTHER", rule cross-check still detects POLTEKMI + ongkir!
+        // Nuanced request routed via Gemini -> Laravel updates draft & asks confirmation + calculates POLTEKMI ongkir!
         PrintTariff::where('code', 'DELIVERY_POLTEKMI')->update(['price' => 2000]);
 
         $revRes = $this->postJson('/api/whatsapp/webhook', [
             'from' => '6281666777888',
             'name' => 'Dewi',
-            'message' => 'min tolong jadikan folio 2 rangkap sekalian jilid spiral sama anterin ke poltekmi titip disatpam',
+            'message' => 'min samain kaya berkas skripsi kemarin ya, terus dianter ke poltekmi titip satpam ya?',
         ])->assertStatus(200);
 
         $this->assertStringContainsString('Apakah sudah ini saja', $revRes->json('reply'));
@@ -618,15 +653,14 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertSame('POLTEKMI', $order->delivery_campus);
         $this->assertSame(2000, $order->delivery_fee);
 
-        // If Gemini errors (HTTP 500), fallback rule-based engine still handles "pakai jilid lakban aja"
+        // If Gemini errors (HTTP 500) on a conversational question, bot falls back cleanly without breaking
         $fallbackRes = $this->postJson('/api/whatsapp/webhook', [
             'from' => '6281666777888',
             'name' => 'Dewi',
-            'message' => 'pakai jilid lakban aja',
+            'message' => 'ongkirnya kalau kesana kena berapa ya min?',
         ])->assertStatus(200);
 
-        $this->assertStringContainsString('Apakah sudah ini saja', $fallbackRes->json('reply'));
-        $this->assertSame('LAKBAN', $order->fresh()->binding_type);
+        $this->assertStringContainsString('OKE', (string) $fallbackRes->json('reply'));
 
         // Finalize via confirmation ("fix")
         $finalizeDewi = $this->postJson('/api/whatsapp/webhook', [

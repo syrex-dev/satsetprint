@@ -138,13 +138,17 @@ class GeminiAssistantService
         $systemPrompt = $this->buildSystemPrompt($setting, $session, $customerName, $activeOrder);
         $historyContents = $this->buildHistoryContents($phone, $userMessage);
 
-        $fallbackModel = $model === 'gemini-3.6-flash' ? 'gemini-3.5-flash-lite' : 'gemini-3.6-flash';
-        $candidates = [$model, $fallbackModel];
+        $candidates = [$model];
+        if ($model !== 'gemini-3.5-flash-lite') {
+            $candidates[] = 'gemini-3.5-flash-lite';
+        } else {
+            $candidates[] = 'gemini-3.6-flash';
+        }
 
         foreach ($candidates as $idx => $candidateModel) {
             $genConfig = [
                 'temperature' => 0.35,
-                'maxOutputTokens' => 450,
+                'maxOutputTokens' => 360,
                 'responseMimeType' => 'application/json',
             ];
             if (str_starts_with($candidateModel, 'gemini-3')) {
@@ -153,7 +157,7 @@ class GeminiAssistantService
 
             try {
                 $response = Http::connectTimeout(2)
-                    ->timeout(4.5)
+                    ->timeout($idx === 0 ? 6.5 : 4.0)
                     ->withOptions(['force_ip_resolve' => 'v4'])
                     ->withHeaders([
                         'Content-Type' => 'application/json',
@@ -213,10 +217,7 @@ class GeminiAssistantService
                     'model' => $candidateModel,
                 ]);
 
-                if ($idx === 0) {
-                    continue;
-                }
-
+                // Do not stack a second full timeout after a read timeout
                 return null;
             }
         }
@@ -303,7 +304,8 @@ DAFTAR TARIF AKTIF:
 
 KODE PILIHAN CETAK AKTIF (gunakan KODE persis ini di JSON options):
 {$optionsBlock}
-- Pengambilan: pickup_method = "PICKUP" (ambil di toko) atau "DELIVERY" (antar kampus); delivery_campus bisa "POLTEKMI", "POLMAN", kode delivery aktif, atau "OTHER".
+- Pengambilan: HANYA ada 2 metode — ambil di toko (PICKUP) atau antar/delivery (DELIVERY). Tidak ada ojol/ojek online.
+- JANGAN menebak delivery_campus jika pembeli hanya bilang "kampus" tanpa menyebut nama kampusnya (biarkan delivery_campus null agar bot menanyakan dulu Poltekmi atau Polman). JANGAN mengisi delivery_address dengan kata basa-basi seperti "yoi", "yoii", "iya", "ok", "min".
 
 KONDISI WORKFLOW CHAT SAAT INI:
 - session_state: {$session->state}
@@ -362,9 +364,9 @@ PROMPT;
         }
 
         $contents = [];
-        foreach ($logs->take(-6) as $log) {
+        foreach ($logs->take(-4) as $log) {
             $role = $log->direction === 'IN' ? 'user' : 'model';
-            $text = mb_substr(trim((string) $log->message), 0, 500);
+            $text = mb_substr(trim((string) $log->message), 0, 220);
             if ($text === '') {
                 continue;
             }

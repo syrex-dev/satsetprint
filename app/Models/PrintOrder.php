@@ -127,7 +127,7 @@ class PrintOrder extends Model
             ];
         }
 
-        $dynamic['OTHER'] = 'Alamat Lain / Ojol';
+        $dynamic['OTHER'] = 'Antar / Delivery';
 
         return $dynamic;
     }
@@ -139,7 +139,7 @@ class PrintOrder extends Model
         }
 
         if ($this->delivery_campus === 'OTHER') {
-            return 'Alamat Lain / Ojol';
+            return 'Antar / Delivery';
         }
 
         $fallback = match ($this->delivery_campus) {

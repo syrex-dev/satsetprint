@@ -350,7 +350,7 @@ class WhatsAppBotService
         }
 
         // Fast deterministic exit for final confirmation ("OKE" / "FIX" / "LANJUT" in AWAITING_FINAL_CONFIRM),
-        // initial "LANJUT" in AWAITING_OPTIONS, or explicit "BATAL"
+        // initial "LANJUT", cancellation, pure revision trigger ("ubah" / "ada yang kelewat"), or clear rule-matched workflow steps
         if ($session->state === 'AWAITING_FINAL_CONFIRM' && $session->activeOrder && in_array($session->activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true)) {
             if ($this->isFinalConfirmationIntent($stripped, $lowerText)) {
                 return $this->finalizeConfirmedOrder($session, $session->activeOrder, $cleanFrom, $name, $storeName, $setting);
@@ -365,7 +365,59 @@ class WhatsAppBotService
             return $this->cancelActiveOrder($session, $session->activeOrder, $cleanFrom, $name);
         }
 
-        // 5. Gemini Cloud AI Assistant (if enabled) -> natural conversation + strict workflow intent dispatch
+        $isQuestion = str_contains($text, '?') || (bool) preg_match('/\b(berapa|brp|ada gak|ada ga|bisa gak|bisa ga|gimana|apa saja|apa aja|kapan|buka|tutup|ongkirnya|kena berapa)\b/i', $lowerText);
+
+        // Instant deterministic workflow handling (<10ms) when buyer is inside an active order step and not asking a general question
+        if (! $isQuestion && ! $this->isGreeting($lowerText, $stripped)) {
+            if ($session->state === 'AWAITING_DELIVERY_LOCATION' && $session->activeOrder) {
+                if ($this->hasPickupSwitchKeyword($lowerText)) {
+                    return $this->applyPrintOptions($session, $session->activeOrder, $cleanFrom, $name, $text, $storeName, $setting, true);
+                }
+
+                return $this->applyDeliveryLocation($session, $session->activeOrder, $cleanFrom, $name, $text);
+            }
+
+            if ($session->activeOrder && in_array($session->activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true)) {
+                if ($this->isPureRevisionIntent($stripped, $lowerText)) {
+                    $session->update(['state' => 'AWAITING_REVISION_OPTIONS']);
+
+                    return $this->reply(
+                        $cleanFrom,
+                        $session->activeOrder->id,
+                        "*[UBAH PILIHAN • #{$session->activeOrder->order_code}]*\n\n"
+                        ."Silakan ketik perubahan yang diinginkan (misal: *Warna F4 2x jilid*, *Tambah jilid spiral*, atau *Ambil di toko*).\n\n"
+                        .'_Ketik *BATAL* jika ingin membatalkan order ini._'
+                    );
+                }
+
+                $isRevision = $session->state !== 'AWAITING_OPTIONS' || $session->activeOrder->status !== OrderStatus::DRAFT;
+                if (in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_REVISION_OPTIONS'], true) || $this->hasRevisionOptionChange($lowerText)) {
+                    return $this->applyPrintOptions(
+                        $session,
+                        $session->activeOrder,
+                        $cleanFrom,
+                        $name,
+                        $text,
+                        $storeName,
+                        $setting,
+                        $isRevision
+                    );
+                }
+            } elseif (
+                $session->activeOrder
+                && in_array($session->activeOrder->status, [OrderStatus::QUEUED, OrderStatus::PRINTING, OrderStatus::READY], true)
+                && ($this->isPureRevisionIntent($stripped, $lowerText) || $this->isCancelOrderIntent($lowerText) || $this->hasRevisionOptionChange($lowerText))
+            ) {
+                return $this->reply(
+                    $cleanFrom,
+                    $session->activeOrder->id,
+                    "Order *#{$session->activeOrder->order_code}* saat ini berstatus *{$session->activeOrder->status->label()}*.\n\n"
+                    .'Untuk perubahan atau pembatalan mendadak, silakan ketik *ADMIN* agar langsung dibantu operator.'
+                );
+            }
+        }
+
+        // 5. Gemini Cloud AI Assistant (if enabled) -> natural conversation, Q&A, and nuanced phrasing
         if ($setting->hasGeminiEnabled()) {
             $aiResult = $this->gemini->interpretAndReply(
                 $setting,
@@ -667,7 +719,7 @@ class WhatsAppBotService
 
     protected function hasPickupSwitchKeyword(string $lowerText): bool
     {
-        return (bool) preg_match('/\b(ambil di toko|ambil sendiri|pickup|batal antar|tidak jadi antar|gak jadi antar|ga jadi antar)\b/i', $lowerText);
+        return (bool) preg_match('/\b(ambil di toko|ambil ditempat|ambil di tempat|ambil sendiri|pickup|batal antar|tidak jadi antar|gak jadi antar|ga jadi antar)\b/i', $lowerText);
     }
 
     protected function isCancelOrderIntent(string $lowerText): bool
@@ -686,7 +738,7 @@ class WhatsAppBotService
             return true;
         }
 
-        return (bool) preg_match('/\b(salah pilih|keliru|konfirmasi ulang|mau ubah|mau ganti|minta revisi|ubah pilihan|ganti pilihan)\b/i', $lowerText);
+        return (bool) preg_match('/\b(salah pilih|keliru|konfirmasi ulang|mau ubah|mau ganti|minta revisi|ubah pilihan|ganti pilihan|ada yang kelewat|ada yg kelewat|masih ada tambahan|mau nambah|ketinggalan|lupa nambah)\b/i', $lowerText);
     }
 
     protected function hasRevisionOptionChange(string $lowerText): bool
@@ -695,7 +747,7 @@ class WhatsAppBotService
             return true;
         }
 
-        return (bool) preg_match('/\b(tanpa jilid|batal jilid|hapus jilid|tidak jilid|tidak usah jilid|ga usah jilid|gak usah jilid|jangan dijilid|polos|hitam|anterin|antarin|anter|antar|kirim|ojol)\b/i', $lowerText)
+        return (bool) preg_match('/\b(tanpa jilid|batal jilid|hapus jilid|tidak jilid|tidak usah jilid|ga usah jilid|gak usah jilid|jangan dijilid|polos|hitam|anterin|antarin|anter|antar|kirim|kampus)\b/i', $lowerText)
             || $this->extractExplicitCopies($lowerText, false) !== null;
     }
 
@@ -917,7 +969,10 @@ class WhatsAppBotService
 
         $pickupMethod = $isRevision ? ($order->pickup_method ?: 'PICKUP') : 'PICKUP';
         $deliveryCampus = $isRevision ? $order->delivery_campus : null;
-        $deliveryAddress = $isRevision ? $order->delivery_address : null;
+        $existingAddress = $isRevision && $this->isValidDeliveryAddress($order->delivery_address)
+            ? $order->delivery_address
+            : null;
+        $deliveryAddress = $existingAddress;
 
         $ruleDelivery = $this->detectDeliveryDetails($rawText);
 
@@ -925,21 +980,26 @@ class WhatsAppBotService
             $pickupMethod = 'PICKUP';
             $deliveryCampus = null;
             $deliveryAddress = null;
-        } elseif ($ruleDelivery[0] === 'DELIVERY' || ($aiOptions['pickup_method'] ?? null) === 'DELIVERY' || ! empty($aiOptions['delivery_campus']) || ! empty($aiOptions['delivery_address'])) {
+        } elseif ($ruleDelivery[0] === 'DELIVERY' || ($aiOptions['pickup_method'] ?? null) === 'DELIVERY' || ! empty($aiOptions['delivery_campus'])) {
             $pickupMethod = 'DELIVERY';
-            // Prefer exact deterministic campus detection (POLTEKMI / POLMAN / dynamic) if AI defaulted to OTHER
-            $aiCampus = (string) ($aiOptions['delivery_campus'] ?? '');
-            if ($ruleDelivery[1] && $ruleDelivery[1] !== 'OTHER') {
+            // If buyer explicitly asked to deliver to "kampus" without naming which campus, never guess silently — confirm first!
+            if ($ruleDelivery[0] === 'DELIVERY' && $ruleDelivery[1] === 'OTHER') {
+                $deliveryCampus = 'OTHER';
+                $deliveryAddress = $ruleDelivery[2];
+            } elseif ($ruleDelivery[1] && $ruleDelivery[1] !== 'OTHER') {
                 $deliveryCampus = $ruleDelivery[1];
-            } elseif ($aiCampus !== '' && $aiCampus !== 'OTHER') {
-                $deliveryCampus = $aiCampus;
+                $deliveryAddress = $this->cleanDeliveryAddress((string) ($aiOptions['delivery_address'] ?? ''))
+                    ?: ($ruleDelivery[2] ?: $deliveryAddress);
             } else {
-                $deliveryCampus = $deliveryCampus && $deliveryCampus !== 'OTHER'
-                    ? $deliveryCampus
-                    : ($aiCampus !== '' ? $aiCampus : ($ruleDelivery[1] ?? 'OTHER'));
+                $aiCampus = (string) ($aiOptions['delivery_campus'] ?? '');
+                $deliveryCampus = ($aiCampus !== '' && $aiCampus !== 'OTHER')
+                    ? $aiCampus
+                    : ($deliveryCampus ?: 'OTHER');
+                $deliveryAddress = $this->cleanDeliveryAddress((string) ($aiOptions['delivery_address'] ?? ''))
+                    ?: ($ruleDelivery[2] ?: $deliveryAddress);
             }
-            $deliveryAddress = trim((string) ($aiOptions['delivery_address'] ?? ''))
-                ?: ($ruleDelivery[2] ?: $deliveryAddress);
+        } elseif ($pickupMethod === 'DELIVERY' && ! $this->isValidDeliveryAddress($deliveryAddress)) {
+            $deliveryAddress = null;
         }
 
         return $this->persistAndSummarizePrintOptions(
@@ -979,6 +1039,7 @@ class WhatsAppBotService
         bool $isRevision,
     ): array {
         $notePrefix = $isRevision ? 'Revisi buyer' : 'Instruksi buyer';
+        $sanitizedAddress = $this->cleanDeliveryAddress($deliveryAddress);
 
         $order->update([
             'customer_name' => $name,
@@ -988,12 +1049,12 @@ class WhatsAppBotService
             'binding_type' => $bindingType,
             'pickup_method' => $pickupMethod,
             'delivery_campus' => $deliveryCampus,
-            'delivery_address' => $deliveryAddress,
+            'delivery_address' => $sanitizedAddress,
             'notes' => trim(($order->notes ? $order->notes."\n" : '')."{$notePrefix}: {$text}"),
         ]);
 
         $calc = $this->priceCalculator->recalculate($order);
-        $needsDeliveryDetail = $pickupMethod === 'DELIVERY' && $deliveryCampus === 'OTHER' && empty($deliveryAddress);
+        $needsDeliveryDetail = $pickupMethod === 'DELIVERY' && ($deliveryCampus === 'OTHER' || empty($deliveryCampus));
 
         if ($needsDeliveryDetail) {
             $session->update([
@@ -1002,31 +1063,14 @@ class WhatsAppBotService
             ]);
 
             $priceFormatted = 'Rp '.number_format($calc['estimated_price'], 0, ',', '.');
+            $campusChoices = $this->campusChoicesBulletText();
 
             return $this->reply(
                 $phone,
                 $order->id,
                 "Sip, cetak *{$order->colorLabel()} {$paperSize}* ({$copies}x, {$order->bindingLabel()}) sudah dicatat — estimasi cetak *{$priceFormatted}*.\n\n"
-                ."Mau diantar ke kampus mana (*Poltekmi* atau *Polman*) dan titik temunya di mana ya?\n"
-                .'_(Contoh: Poltekmi - Titip di Satpam, atau ketik *Ambil di toko* jika ingin ambil sendiri)_'
-            );
-        }
-
-        // Hold at AWAITING_FINAL_CONFIRM before generating QRIS / notifying admin
-        if ($needsDeliveryDetail) {
-            $session->update([
-                'state' => 'AWAITING_DELIVERY_LOCATION',
-                'active_order_id' => $order->id,
-            ]);
-
-            $priceFormatted = 'Rp '.number_format($calc['estimated_price'], 0, ',', '.');
-
-            return $this->reply(
-                $phone,
-                $order->id,
-                "Sip, cetak *{$order->colorLabel()} {$paperSize}* ({$copies}x, {$order->bindingLabel()}) sudah dicatat — estimasi cetak *{$priceFormatted}*.\n\n"
-                ."Mau diantar ke kampus mana (*Poltekmi* atau *Polman*) dan titik temunya di mana ya?\n"
-                .'_(Contoh: Poltekmi - Titip di Satpam, atau ketik *Ambil di toko* jika ingin ambil sendiri)_'
+                ."Mau diantar ke kampus mana ya? Tersedia untuk:\n{$campusChoices}\n\n"
+                .'Balas dengan nama kampus & titik temunya (contoh: *Poltekmi - Titip di Satpam*), atau ketik *Ambil di toko* jika ingin ambil di tempat.'
             );
         }
 
@@ -1236,7 +1280,7 @@ class WhatsAppBotService
 
     protected function hasDeliveryIntent(string $lowerText): bool
     {
-        if (preg_match('/\b(poltekmi|mardira|pmi|polman|manufaktur|anterin|antarin|anter|antar|ojol|kirim)\b/i', $lowerText)) {
+        if (preg_match('/\b(poltekmi|mardira|pmi|polman|manufaktur|anterin|antarin|anter|antar|kirim|kampus)\b/i', $lowerText)) {
             return true;
         }
 
@@ -1265,7 +1309,7 @@ class WhatsAppBotService
         $wantsDelivery = $campus !== null
             || str_contains($lower, 'antar')
             || str_contains($lower, 'anter')
-            || str_contains($lower, 'ojol')
+            || str_contains($lower, 'kampus')
             || str_contains($lower, 'kirim');
 
         if (! $wantsDelivery) {
@@ -1276,13 +1320,55 @@ class WhatsAppBotService
         $addressNote = null;
 
         if (preg_match('/(?:titip\s*(?:di|ke)?\s*[a-z0-9]+|gedung|ruang|lab|bengkel|pos|lobby|gerbang|parkiran|kelas|lantai|lt\.|depan|di\s*[a-z0-9]+|[-:])\s*(.*)$/i', $text, $match)) {
-            $candidate = trim($match[0], " -:\t\n\r\0\x0B");
-            if ($candidate !== '' && strlen($candidate) >= 3) {
-                $addressNote = $candidate;
-            }
+            $addressNote = $this->cleanDeliveryAddress($match[0]);
         }
 
         return ['DELIVERY', $deliveryCampus, $addressNote];
+    }
+
+    protected function isValidDeliveryAddress(?string $address): bool
+    {
+        $clean = trim((string) $address, " \t\n\r\0\x0B.,!?-:");
+        if ($clean === '' || mb_strlen($clean) < 3) {
+            return false;
+        }
+
+        $lower = strtolower($clean);
+        $junk = [
+            'yoi', 'yoii', 'yoiii', 'ya', 'yaa', 'iya', 'iyaa', 'ok', 'oke', 'okay',
+            'sip', 'siap', 'min', 'kak', 'mas', 'mba', 'mbak', 'halo', 'hai', 'tes', 'test',
+            'kampus', 'di kampus', 'ke kampus', 'antar', 'anter', 'anterin',
+        ];
+
+        return ! in_array($lower, $junk, true);
+    }
+
+    protected function cleanDeliveryAddress(?string $address): ?string
+    {
+        $trimmed = trim((string) $address, " \t\n\r\0\x0B.,!?-:");
+
+        return $this->isValidDeliveryAddress($trimmed) ? $trimmed : null;
+    }
+
+    protected function campusChoicesBulletText(): string
+    {
+        $options = PrintOption::activeFor(PrintOption::GROUP_DELIVERY);
+        if ($options->isEmpty()) {
+            return "• *Poltekmi* (Politeknik Mardira Indonesia)\n• *Polman* (Politeknik Manufaktur Bandung Majalengka)";
+        }
+
+        return $options->map(function (PrintOption $opt): string {
+            $cleanLabel = trim((string) preg_replace('/^Antar ke\s+/i', '', $opt->label));
+            $tariff = PrintTariff::where('category', 'DELIVERY')
+                ->where('is_active', true)
+                ->whereIn('code', [$opt->code, 'DELIVERY_'.$opt->code])
+                ->first();
+            $fee = $tariff && $tariff->price > 0
+                ? ' (ongkir Rp '.number_format($tariff->price, 0, ',', '.').')'
+                : ($tariff && $tariff->price === 0 ? ' (Gratis)' : '');
+
+            return "• *{$cleanLabel}*{$fee}";
+        })->implode("\n");
     }
 
     protected function applyDeliveryLocation(
@@ -1293,7 +1379,21 @@ class WhatsAppBotService
         string $text,
     ): array {
         [$pickupMethod, $deliveryCampus, $deliveryAddress] = $this->detectDeliveryDetails('antar '.$text);
-        $finalAddress = $deliveryAddress ?: trim($text);
+        $cleanRawAddress = $this->cleanDeliveryAddress($text);
+
+        if ($deliveryCampus === 'OTHER') {
+            $campusChoices = $this->campusChoicesBulletText();
+
+            return $this->reply(
+                $phone,
+                $order->id,
+                "Maaf Kak, boleh disebutkan dulu nama kampusnya agar ongkir & tujuan pas?\n\n"
+                ."{$campusChoices}\n\n"
+                .'Balas nama kampus + titik temunya ya (contoh: *Poltekmi - Titip di Satpam*), atau ketik *Ambil di toko*.'
+            );
+        }
+
+        $finalAddress = $deliveryAddress ?: $cleanRawAddress;
 
         $order->update([
             'pickup_method' => 'DELIVERY',
@@ -1308,11 +1408,12 @@ class WhatsAppBotService
         $feeNote = $calc['delivery_fee'] > 0
             ? ' (termasuk ongkir Rp '.number_format($calc['delivery_fee'], 0, ',', '.').')'
             : '';
+        $spotText = $finalAddress ? " ({$finalAddress})" : '';
 
         return $this->reply(
             $phone,
             $order->id,
-            "Siap, tujuan antar *#{$order->order_code}* dicatat ke *{$order->campusLabel()}* ({$finalAddress}).\n\n"
+            "Siap, tujuan antar *#{$order->order_code}* dicatat ke *{$order->campusLabel()}*{$spotText}.\n\n"
             ."Estimasi Total: *{$priceFormatted}*{$feeNote}\n\n"
             ."Apakah sudah ini saja atau masih ada perubahan/tambahan lagi?\n"
             .'_Kalau sudah pas, balas *OKE* / *FIX* biar langsung kami proses & kirim info bayarnya._'
