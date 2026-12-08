@@ -345,11 +345,18 @@ class WhatsAppBotService
         }
 
         // Exact short single-token greetings without extra question -> instant main menu only when Gemini is off
-        if (! $setting->hasGeminiEnabled() && $this->isExactShortGreeting($stripped) && ! ($session->activeOrder && in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_DELIVERY_LOCATION'], true))) {
+        if (! $setting->hasGeminiEnabled() && $this->isExactShortGreeting($stripped) && ! ($session->activeOrder && in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_REVISION_OPTIONS', 'AWAITING_DELIVERY_LOCATION', 'AWAITING_FINAL_CONFIRM'], true))) {
             return $this->reply($cleanFrom, $session->active_order_id, $this->getMainMenuText($name, $storeName, $setting));
         }
 
-        // Fast deterministic exit for explicit "LANJUT" or "BATAL"
+        // Fast deterministic exit for final confirmation ("OKE" / "FIX" / "LANJUT" in AWAITING_FINAL_CONFIRM),
+        // initial "LANJUT" in AWAITING_OPTIONS, or explicit "BATAL"
+        if ($session->state === 'AWAITING_FINAL_CONFIRM' && $session->activeOrder && in_array($session->activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true)) {
+            if ($this->isFinalConfirmationIntent($stripped, $lowerText)) {
+                return $this->finalizeConfirmedOrder($session, $session->activeOrder, $cleanFrom, $name, $storeName, $setting);
+            }
+        }
+
         if ($session->state === 'AWAITING_OPTIONS' && $stripped === 'lanjut' && $session->activeOrder && $session->activeOrder->status === OrderStatus::DRAFT) {
             return $this->applyPrintOptions($session, $session->activeOrder, $cleanFrom, $name, $text, $storeName, $setting, false);
         }
@@ -389,19 +396,35 @@ class WhatsAppBotService
             }
         }
 
-        // 7. Rule-based fallback: waiting for print options on active DRAFT or PENDING_CONFIRMATION order
-        if ($session->state === 'AWAITING_OPTIONS' && $session->activeOrder && in_array($session->activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true)) {
+        // 7. Rule-based fallback: waiting for print options or final confirmation on active DRAFT or PENDING_CONFIRMATION order
+        if (in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_REVISION_OPTIONS', 'AWAITING_FINAL_CONFIRM'], true) && $session->activeOrder && in_array($session->activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true)) {
             if (! $this->isGreeting($lowerText, $stripped)) {
-                return $this->applyPrintOptions(
-                    $session,
-                    $session->activeOrder,
-                    $cleanFrom,
-                    $name,
-                    $text,
-                    $storeName,
-                    $setting,
-                    $session->activeOrder->status !== OrderStatus::DRAFT
-                );
+                if ($this->isPureRevisionIntent($stripped, $lowerText)) {
+                    $session->update(['state' => 'AWAITING_REVISION_OPTIONS']);
+
+                    return $this->reply(
+                        $cleanFrom,
+                        $session->activeOrder->id,
+                        "*[UBAH PILIHAN • #{$session->activeOrder->order_code}]*\n\n"
+                        ."Silakan ketik perubahan yang diinginkan (misal: *Warna F4 2x jilid*, *Tambah jilid spiral*, atau *Ambil di toko*).\n\n"
+                        .'_Ketik *BATAL* jika ingin membatalkan order ini._'
+                    );
+                }
+
+                $isRevision = $session->state !== 'AWAITING_OPTIONS' || $session->activeOrder->status !== OrderStatus::DRAFT;
+
+                if (in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_REVISION_OPTIONS'], true) || $this->hasRevisionOptionChange($lowerText)) {
+                    return $this->applyPrintOptions(
+                        $session,
+                        $session->activeOrder,
+                        $cleanFrom,
+                        $name,
+                        $text,
+                        $storeName,
+                        $setting,
+                        $isRevision
+                    );
+                }
             }
         }
 
@@ -415,7 +438,7 @@ class WhatsAppBotService
                 }
 
                 if ($this->isPureRevisionIntent($stripped, $lowerText)) {
-                    $session->update(['state' => 'AWAITING_OPTIONS']);
+                    $session->update(['state' => 'AWAITING_REVISION_OPTIONS']);
 
                     return $this->reply(
                         $cleanFrom,
@@ -597,7 +620,7 @@ class WhatsAppBotService
 
     protected function hasPrintOptionKeywords(string $lowerText): bool
     {
-        if (preg_match('/\b(bw|hitam putih|hitam aja|hitam saja|grayscale|monochrome|monokrom|berwarna|warna|color|a4|f4|folio|a3|jilid|dijilid|jilidin|lakban|mika|spiral|laminat\w*|rangkap|copy|kopi|eksemplar|poltekmi|mardira|pmi|polman|manufaktur)\b/i', $lowerText)) {
+        if (preg_match('/\b(bw|hitam putih|hitam aja|hitam saja|grayscale|monochrome|monokrom|berwarna|warna|color|a4|f4|folio|a3|jilid|dijilid|jilidin|lakban|mika|spiral|laminat\w*|rangkap|copy|kopi|eksemplar|poltekmi|mardira|pmi|polman|manufaktur|anterin|antarin|anter|antar)\b/i', $lowerText)) {
             return true;
         }
 
@@ -672,8 +695,30 @@ class WhatsAppBotService
             return true;
         }
 
-        return (bool) preg_match('/\b(tanpa jilid|batal jilid|hapus jilid|tidak jilid|tidak usah jilid|ga usah jilid|gak usah jilid|jangan dijilid|polos|hitam|antar|kirim|ojol)\b/i', $lowerText)
+        return (bool) preg_match('/\b(tanpa jilid|batal jilid|hapus jilid|tidak jilid|tidak usah jilid|ga usah jilid|gak usah jilid|jangan dijilid|polos|hitam|anterin|antarin|anter|antar|kirim|ojol)\b/i', $lowerText)
             || $this->extractExplicitCopies($lowerText, false) !== null;
+    }
+
+    protected function isFinalConfirmationIntent(string $stripped, string $lowerText): bool
+    {
+        if ($this->hasRevisionOptionChange($lowerText) || $this->isCancelOrderIntent($lowerText) || $this->isPureRevisionIntent($stripped, $lowerText)) {
+            return false;
+        }
+
+        $exact = [
+            'oke', 'ok', 'oks', 'oke kak', 'oke min', 'ok min', 'ok kak',
+            'sip', 'siap', 'fix', 'fix ya', 'fix min', 'deal', 'sudah', 'udah',
+            'udah itu aja', 'sudah itu aja', 'itu aja', 'itu saja', 'ini saja', 'ini aja',
+            'sudah ini saja', 'udah ini saja', 'cukup', 'cukup itu aja', 'pas', 'pas min', 'pas kak',
+            'betul', 'benar', 'bener', 'lanjut', 'proses', 'gas', 'gasmin', 'konfirmasi',
+            'cetak aja', 'jadi', 'ya', 'iya', 'iya betul', 'iya bener',
+        ];
+
+        if (in_array($stripped, $exact, true)) {
+            return true;
+        }
+
+        return (bool) preg_match('/^(?:oke|ok|fix|sip|siap|sudah|udah|pas|betul|bener|iya|ya)\b.*(?:saja|aja|lanjut|proses|cukup|sesuai|pas|betul|bener)\b/i', $stripped);
     }
 
     protected function cancelActiveOrder(WaChatSession $session, PrintOrder $order, string $phone, string $name): array
@@ -823,25 +868,78 @@ class WhatsAppBotService
         array $aiOptions,
         bool $isRevision,
     ): array {
-        $colorMode = (string) ($aiOptions['color_code'] ?? '') ?: ($isRevision ? ($order->color_mode ?: 'BW') : 'BW');
-        $paperSize = (string) ($aiOptions['paper_code'] ?? '') ?: ($isRevision ? ($order->paper_size ?: 'A4') : 'A4');
-        $bindingType = (string) ($aiOptions['binding_code'] ?? '') ?: ($isRevision ? ($order->binding_type ?: 'NONE') : 'NONE');
+        $lowerRaw = strtolower($rawText);
+
+        // Always cross-check AI extraction against deterministic keyword matchers so campus ongkir / options are never missed
+        $colorMode = (string) ($aiOptions['color_code'] ?? '');
+        if ($colorMode === '') {
+            if (preg_match('/\b(bw|hitam putih|hitam saja|hitam aja|grayscale|monochrome|monokrom|ga warna|gak warna|tidak warna|bukan warna|jangan warna|tanpa warna)\b/i', $lowerRaw)) {
+                $colorMode = 'BW';
+            } elseif (preg_match('/\b(berwarna|warna|color|full color|fullcolor)\b/i', $lowerRaw)) {
+                $colorMode = 'COLOR';
+            } else {
+                $colorMode = $isRevision ? ($order->color_mode ?: 'BW') : 'BW';
+            }
+        }
+
+        $paperSize = (string) ($aiOptions['paper_code'] ?? '');
+        if ($paperSize === '') {
+            if (preg_match('/\b(f4|folio)\b/i', $lowerRaw)) {
+                $paperSize = 'F4';
+            } elseif (preg_match('/\ba3\b/i', $lowerRaw)) {
+                $paperSize = 'A3';
+            } elseif (preg_match('/\ba4\b/i', $lowerRaw)) {
+                $paperSize = 'A4';
+            } else {
+                $paperSize = $isRevision ? ($order->paper_size ?: 'A4') : 'A4';
+            }
+        }
+
+        $bindingType = (string) ($aiOptions['binding_code'] ?? '');
+        if ($bindingType === '') {
+            if (preg_match('/\b(tanpa jilid|batal jilid|hapus jilid|tidak jilid|tidak usah jilid|ga usah jilid|gak usah jilid|jangan dijilid|polos)\b/i', $lowerRaw)) {
+                $bindingType = 'NONE';
+            } elseif (str_contains($lowerRaw, 'spiral')) {
+                $bindingType = 'SPIRAL';
+            } elseif (str_contains($lowerRaw, 'laminat')) {
+                $bindingType = 'LAMINATING';
+            } elseif (str_contains($lowerRaw, 'jilid') || str_contains($lowerRaw, 'lakban') || str_contains($lowerRaw, 'mika')) {
+                $bindingType = 'LAKBAN';
+            } else {
+                $bindingType = $isRevision ? ($order->binding_type ?: 'NONE') : 'NONE';
+            }
+        }
+
+        $ruleCopies = $this->extractExplicitCopies($lowerRaw, false);
         $copies = isset($aiOptions['copies']) && is_int($aiOptions['copies'])
             ? max(1, $aiOptions['copies'])
-            : ($isRevision ? max(1, (int) $order->copies) : 1);
+            : ($ruleCopies ?? ($isRevision ? max(1, (int) $order->copies) : 1));
 
         $pickupMethod = $isRevision ? ($order->pickup_method ?: 'PICKUP') : 'PICKUP';
         $deliveryCampus = $isRevision ? $order->delivery_campus : null;
         $deliveryAddress = $isRevision ? $order->delivery_address : null;
 
-        if (($aiOptions['pickup_method'] ?? null) === 'PICKUP') {
+        $ruleDelivery = $this->detectDeliveryDetails($rawText);
+
+        if ($this->hasPickupSwitchKeyword($lowerRaw) || ($aiOptions['pickup_method'] ?? null) === 'PICKUP') {
             $pickupMethod = 'PICKUP';
             $deliveryCampus = null;
             $deliveryAddress = null;
-        } elseif (($aiOptions['pickup_method'] ?? null) === 'DELIVERY' || ! empty($aiOptions['delivery_campus']) || ! empty($aiOptions['delivery_address'])) {
+        } elseif ($ruleDelivery[0] === 'DELIVERY' || ($aiOptions['pickup_method'] ?? null) === 'DELIVERY' || ! empty($aiOptions['delivery_campus']) || ! empty($aiOptions['delivery_address'])) {
             $pickupMethod = 'DELIVERY';
-            $deliveryCampus = (string) ($aiOptions['delivery_campus'] ?? '') ?: ($deliveryCampus ?: 'OTHER');
-            $deliveryAddress = (string) ($aiOptions['delivery_address'] ?? '') ?: $deliveryAddress;
+            // Prefer exact deterministic campus detection (POLTEKMI / POLMAN / dynamic) if AI defaulted to OTHER
+            $aiCampus = (string) ($aiOptions['delivery_campus'] ?? '');
+            if ($ruleDelivery[1] && $ruleDelivery[1] !== 'OTHER') {
+                $deliveryCampus = $ruleDelivery[1];
+            } elseif ($aiCampus !== '' && $aiCampus !== 'OTHER') {
+                $deliveryCampus = $aiCampus;
+            } else {
+                $deliveryCampus = $deliveryCampus && $deliveryCampus !== 'OTHER'
+                    ? $deliveryCampus
+                    : ($aiCampus !== '' ? $aiCampus : ($ruleDelivery[1] ?? 'OTHER'));
+            }
+            $deliveryAddress = trim((string) ($aiOptions['delivery_address'] ?? ''))
+                ?: ($ruleDelivery[2] ?: $deliveryAddress);
         }
 
         return $this->persistAndSummarizePrintOptions(
@@ -891,16 +989,50 @@ class WhatsAppBotService
             'pickup_method' => $pickupMethod,
             'delivery_campus' => $deliveryCampus,
             'delivery_address' => $deliveryAddress,
-            'status' => OrderStatus::PENDING_CONFIRMATION,
-            'confirmed_at' => $order->confirmed_at ?? now(),
             'notes' => trim(($order->notes ? $order->notes."\n" : '')."{$notePrefix}: {$text}"),
         ]);
 
         $calc = $this->priceCalculator->recalculate($order);
         $needsDeliveryDetail = $pickupMethod === 'DELIVERY' && $deliveryCampus === 'OTHER' && empty($deliveryAddress);
 
+        if ($needsDeliveryDetail) {
+            $session->update([
+                'state' => 'AWAITING_DELIVERY_LOCATION',
+                'active_order_id' => $order->id,
+            ]);
+
+            $priceFormatted = 'Rp '.number_format($calc['estimated_price'], 0, ',', '.');
+
+            return $this->reply(
+                $phone,
+                $order->id,
+                "Sip, cetak *{$order->colorLabel()} {$paperSize}* ({$copies}x, {$order->bindingLabel()}) sudah dicatat — estimasi cetak *{$priceFormatted}*.\n\n"
+                ."Mau diantar ke kampus mana (*Poltekmi* atau *Polman*) dan titik temunya di mana ya?\n"
+                .'_(Contoh: Poltekmi - Titip di Satpam, atau ketik *Ambil di toko* jika ingin ambil sendiri)_'
+            );
+        }
+
+        // Hold at AWAITING_FINAL_CONFIRM before generating QRIS / notifying admin
+        if ($needsDeliveryDetail) {
+            $session->update([
+                'state' => 'AWAITING_DELIVERY_LOCATION',
+                'active_order_id' => $order->id,
+            ]);
+
+            $priceFormatted = 'Rp '.number_format($calc['estimated_price'], 0, ',', '.');
+
+            return $this->reply(
+                $phone,
+                $order->id,
+                "Sip, cetak *{$order->colorLabel()} {$paperSize}* ({$copies}x, {$order->bindingLabel()}) sudah dicatat — estimasi cetak *{$priceFormatted}*.\n\n"
+                ."Mau diantar ke kampus mana (*Poltekmi* atau *Polman*) dan titik temunya di mana ya?\n"
+                .'_(Contoh: Poltekmi - Titip di Satpam, atau ketik *Ambil di toko* jika ingin ambil sendiri)_'
+            );
+        }
+
+        // Hold at AWAITING_FINAL_CONFIRM before generating QRIS / notifying admin
         $session->update([
-            'state' => $needsDeliveryDetail ? 'AWAITING_DELIVERY_LOCATION' : 'AWAITING_PAYMENT_PROOF',
+            'state' => 'AWAITING_FINAL_CONFIRM',
             'active_order_id' => $order->id,
         ]);
 
@@ -909,13 +1041,61 @@ class WhatsAppBotService
         $deliveryLine = $pickupMethod === 'DELIVERY'
             ? $order->campusLabel().($deliveryAddress ? " ({$deliveryAddress})" : '')
             : 'Ambil di Toko';
+        $feeNote = ($pickupMethod === 'DELIVERY' && $calc['delivery_fee'] > 0)
+            ? ' (termasuk ongkir Rp '.number_format($calc['delivery_fee'], 0, ',', '.').')'
+            : '';
 
-        $alertTag = $isRevision ? "[REVISI ORDER #{$order->order_code}]" : "[ORDER PRINT BARU #{$order->order_code}]";
+        $introLine = $isRevision
+            ? "Sip, pilihannya sudah saya perbarui untuk order *#{$order->order_code}*:"
+            : "Sip, dicatat dulu ya untuk order *#{$order->order_code}*:";
+
+        return $this->reply(
+            $phone,
+            $order->id,
+            "{$introLine}\n\n"
+            ."• {$order->files()->count()} dokumen ({$calc['total_pages']} hal".($hasEstimatedPages ? ' estimasi' : '').")\n"
+            ."• Cetak: *{$order->colorLabel()} {$paperSize}* ({$copies}x) • {$order->bindingLabel()}\n"
+            ."• Pengambilan: {$deliveryLine}\n"
+            ."• Estimasi Total: *{$priceFormatted}*{$feeNote}\n\n"
+            ."Apakah sudah ini saja atau ada perubahan/tambahan lagi?\n"
+            .'_Jika masih ada yang mau diubah langsung balas saja. Kalau sudah pas, balas *OKE* / *FIX* biar langsung kami proses & kirim info bayarnya._'
+        );
+    }
+
+    protected function finalizeConfirmedOrder(
+        WaChatSession $session,
+        PrintOrder $order,
+        string $phone,
+        string $name,
+        string $storeName,
+        Setting $setting,
+    ): array {
+        $wasAlreadyConfirmed = $order->confirmed_at !== null;
+
+        $order->update([
+            'customer_name' => $name,
+            'status' => OrderStatus::PENDING_CONFIRMATION,
+            'confirmed_at' => $order->confirmed_at ?? now(),
+        ]);
+
+        $calc = $this->priceCalculator->recalculate($order);
+        $session->update([
+            'state' => 'AWAITING_PAYMENT_PROOF',
+            'active_order_id' => $order->id,
+        ]);
+
+        $priceFormatted = 'Rp '.number_format($calc['estimated_price'], 0, ',', '.');
+        $hasEstimatedPages = $order->files()->where('is_page_count_estimated', true)->exists();
+        $deliveryLine = $order->pickup_method === 'DELIVERY'
+            ? $order->campusLabel().($order->delivery_address ? " ({$order->delivery_address})" : '')
+            : 'Ambil di Toko';
+
+        $alertTag = $wasAlreadyConfirmed ? "[REVISI ORDER #{$order->order_code}]" : "[ORDER PRINT BARU #{$order->order_code}]";
         $this->adminAlert->send(
             "{$alertTag}\n"
             ."Pelanggan: {$name} (+{$phone})\n"
             ."File: {$order->files()->count()} file | {$calc['total_pages']} hal".($hasEstimatedPages ? ' (estimasi)' : '')."\n"
-            ."Spesifikasi: {$order->colorLabel()} {$paperSize} | {$copies}x | {$order->bindingLabel()}\n"
+            ."Spesifikasi: {$order->colorLabel()} {$order->paper_size} | {$order->copies}x | {$order->bindingLabel()}\n"
             ."Pengambilan: {$deliveryLine}\n"
             ."Estimasi: {$priceFormatted}\n"
             ."WA: https://wa.me/{$phone}"
@@ -926,11 +1106,7 @@ class WhatsAppBotService
             ? "\n\n{$paymentText}\n_Kirim foto bukti transfer di sini, atau bayar saat ambil/antar._"
             : "\n\nBayar saat ambil/antar, atau kirim foto bukti transfer di chat ini.";
 
-        $deliveryPrompt = $needsDeliveryDetail
-            ? "\n\n*Info Antar:* Balas dengan nama kampus (*Poltekmi* / *Polman*) dan titik temu (contoh: _Poltekmi - Pos Satpam_)."
-            : '';
-
-        $feeNote = ($pickupMethod === 'DELIVERY' && $calc['delivery_fee'] > 0)
+        $feeNote = ($order->pickup_method === 'DELIVERY' && $calc['delivery_fee'] > 0)
             ? ' (termasuk ongkir Rp '.number_format($calc['delivery_fee'], 0, ',', '.').')'
             : '';
 
@@ -940,7 +1116,7 @@ class WhatsAppBotService
             $extra['reply_image_caption'] = "QRIS {$storeName} (#{$order->order_code}) — {$priceFormatted}";
         }
 
-        $headerTitle = $isRevision
+        $headerTitle = $wasAlreadyConfirmed
             ? "*[RINGKASAN ORDER DIPERBARUI • #{$order->order_code}]*"
             : "*[RINGKASAN ORDER • #{$order->order_code}]*";
 
@@ -949,11 +1125,10 @@ class WhatsAppBotService
             $order->id,
             "{$headerTitle}\n\n"
             ."{$order->files()->count()} dokumen ({$calc['total_pages']} hal".($hasEstimatedPages ? ' estimasi' : '').")\n"
-            ."Cetak: *{$order->colorLabel()} {$paperSize}* ({$copies}x) • {$order->bindingLabel()}\n"
+            ."Cetak: *{$order->colorLabel()} {$order->paper_size}* ({$order->copies}x) • {$order->bindingLabel()}\n"
             ."Pengambilan: {$deliveryLine}\n\n"
             ."Estimasi Total: *{$priceFormatted}*{$feeNote}"
-            .$paymentNote
-            .$deliveryPrompt."\n\n"
+            .$paymentNote."\n\n"
             ."*Ada yang keliru atau mau diubah?*\n"
             ."Balas langsung perubahannya (misal: _tambah jilid_, _ganti F4_, _jadi 2 rangkap_, _ambil di toko_), atau ketik *UBAH* / *BATAL*.\n\n"
             ."Order masuk ke antrean *{$storeName}*.\n"
@@ -987,6 +1162,10 @@ class WhatsAppBotService
             'CHECK_STATUS' => $this->lookupLatestOrdersByPhone($phone, $name, $storeName, $setting),
             'PAYMENT_INFO' => $this->replyPaymentInstructions($session, $phone, $name, $storeName, $setting),
             'HUMAN_ADMIN' => $this->startHumanHandoffFlow($session, $phone, $name, $rawText, $storeName),
+            'CONFIRM_ORDER' => match (true) {
+                $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => $this->finalizeConfirmedOrder($session, $activeOrder, $phone, $name, $storeName, $setting),
+                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+            },
             'CANCEL_ORDER' => match (true) {
                 $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => $this->cancelActiveOrder($session, $activeOrder, $phone, $name),
                 $activeOrder && in_array($activeOrder->status, [OrderStatus::QUEUED, OrderStatus::PRINTING, OrderStatus::READY], true) => $this->reply(
@@ -998,7 +1177,7 @@ class WhatsAppBotService
                 default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
             },
             'ASK_REVISION_HELP' => match (true) {
-                $activeOrder && $activeOrder->status === OrderStatus::PENDING_CONFIRMATION => tap(
+                $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => tap(
                     $this->reply(
                         $phone,
                         $activeOrder->id,
@@ -1006,7 +1185,7 @@ class WhatsAppBotService
                         ."Silakan ketik perubahan yang diinginkan (misal: *Warna F4 2x jilid*, *Tambah jilid spiral*, atau *Ambil di toko*).\n\n"
                         .'_Ketik *BATAL* jika ingin membatalkan order ini._'
                     ),
-                    fn () => $session->update(['state' => 'AWAITING_OPTIONS'])
+                    fn () => $session->update(['state' => 'AWAITING_REVISION_OPTIONS'])
                 ),
                 $activeOrder && in_array($activeOrder->status, [OrderStatus::QUEUED, OrderStatus::PRINTING, OrderStatus::READY], true) => $this->reply(
                     $phone,
@@ -1027,7 +1206,7 @@ class WhatsAppBotService
                     $storeName,
                     $setting,
                     $options,
-                    $activeOrder->status !== OrderStatus::DRAFT
+                    $session->state !== 'AWAITING_OPTIONS' || $activeOrder->status !== OrderStatus::DRAFT
                 ),
                 default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
             },
@@ -1041,7 +1220,7 @@ class WhatsAppBotService
                     $storeName,
                     $setting,
                     $options,
-                    $activeOrder->status !== OrderStatus::DRAFT
+                    $session->state !== 'AWAITING_OPTIONS' || $activeOrder->status !== OrderStatus::DRAFT
                 ),
                 $activeOrder && in_array($activeOrder->status, [OrderStatus::QUEUED, OrderStatus::PRINTING, OrderStatus::READY], true) => $this->reply(
                     $phone,
@@ -1057,7 +1236,7 @@ class WhatsAppBotService
 
     protected function hasDeliveryIntent(string $lowerText): bool
     {
-        if (preg_match('/\b(poltekmi|mardira|pmi|polman|manufaktur|antar|ojol|kirim)\b/i', $lowerText)) {
+        if (preg_match('/\b(poltekmi|mardira|pmi|polman|manufaktur|anterin|antarin|anter|antar|ojol|kirim)\b/i', $lowerText)) {
             return true;
         }
 
@@ -1085,6 +1264,7 @@ class WhatsAppBotService
 
         $wantsDelivery = $campus !== null
             || str_contains($lower, 'antar')
+            || str_contains($lower, 'anter')
             || str_contains($lower, 'ojol')
             || str_contains($lower, 'kirim');
 
@@ -1095,7 +1275,7 @@ class WhatsAppBotService
         $deliveryCampus = $campus ?? 'OTHER';
         $addressNote = null;
 
-        if (preg_match('/(?:gedung|ruang|lab|bengkel|pos|lobby|gerbang|parkiran|kelas|lantai|lt\.|depan|di\s+[a-z0-9]+|[-:])\s*(.+)$/i', $text, $match)) {
+        if (preg_match('/(?:titip\s*(?:di|ke)?\s*[a-z0-9]+|gedung|ruang|lab|bengkel|pos|lobby|gerbang|parkiran|kelas|lantai|lt\.|depan|di\s*[a-z0-9]+|[-:])\s*(.*)$/i', $text, $match)) {
             $candidate = trim($match[0], " -:\t\n\r\0\x0B");
             if ($candidate !== '' && strlen($candidate) >= 3) {
                 $addressNote = $candidate;
@@ -1122,24 +1302,20 @@ class WhatsAppBotService
         ]);
 
         $calc = $this->priceCalculator->recalculate($order);
-        $session->update(['state' => 'AWAITING_PAYMENT_PROOF']);
+        $session->update(['state' => 'AWAITING_FINAL_CONFIRM']);
 
         $priceFormatted = 'Rp '.number_format($calc['estimated_price'], 0, ',', '.');
-
-        $this->adminAlert->send(
-            "[UPDATE LOKASI ANTAR #{$order->order_code}]\n"
-            ."Pelanggan: {$name} (+{$phone})\n"
-            ."Tujuan: {$order->campusLabel()}\n"
-            ."Titik Temu: {$finalAddress}"
-        );
+        $feeNote = $calc['delivery_fee'] > 0
+            ? ' (termasuk ongkir Rp '.number_format($calc['delivery_fee'], 0, ',', '.').')'
+            : '';
 
         return $this->reply(
             $phone,
             $order->id,
-            "Siap {$name}, tujuan antar *#{$order->order_code}* dicatat ke *{$order->campusLabel()}* ({$finalAddress}).\n\n"
-            ."Estimasi Total: *{$priceFormatted}*\n\n"
-            ."Kirim foto bukti transfer jika bayar non-tunai, atau ketik *CEK* untuk pantau status.\n"
-            .'_Ada yang keliru? Balas perubahannya (misal: _ganti warna_, _ambil di toko_), atau ketik *UBAH* / *BATAL*._'
+            "Siap, tujuan antar *#{$order->order_code}* dicatat ke *{$order->campusLabel()}* ({$finalAddress}).\n\n"
+            ."Estimasi Total: *{$priceFormatted}*{$feeNote}\n\n"
+            ."Apakah sudah ini saja atau masih ada perubahan/tambahan lagi?\n"
+            .'_Kalau sudah pas, balas *OKE* / *FIX* biar langsung kami proses & kirim info bayarnya._'
         );
     }
 
@@ -1320,6 +1496,13 @@ class WhatsAppBotService
 
     protected function getFallbackText(string $name, string $storeName, ?WaChatSession $session = null): string
     {
+        if ($session?->state === 'AWAITING_FINAL_CONFIRM' && $session->activeOrder) {
+            return "Halo {$name}, draf order *#{$session->activeOrder->order_code}* siap diproses.\n\n"
+                ."• Balas *OKE* / *FIX* kalau sudah pas semua (nanti langsung kami kirim info bayarnya)\n"
+                ."• Atau langsung balas perubahannya jika masih ada yang mau ditambah/diubah\n"
+                .'• Ketik *BATAL* untuk membatalkan.';
+        }
+
         if ($session?->state === 'AWAITING_OPTIONS' && $session->activeOrder && $session->activeOrder->status === OrderStatus::DRAFT) {
             return "Halo {$name}, file untuk order *#{$session->activeOrder->order_code}* sudah siap dipilih.\n\n"
                 ."Balas saja mau cetak seperti apa (contoh: *Warna A4 2x jilid*, atau *LANJUT* untuk standar Hitam Putih A4 1x).\n"

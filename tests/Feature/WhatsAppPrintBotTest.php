@@ -129,7 +129,7 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertSame(OrderStatus::DRAFT, $order->status);
         $this->assertSame(2, $order->total_pages);
 
-        // Customer picks options: Color A4, 2 copies, Jilid Lakban
+        // Customer picks options: Color A4, 2 copies, Jilid Lakban -> shows preview & asks confirmation first
         $optionRes = $this->postJson('/api/whatsapp/webhook', [
             'from' => '628129876543',
             'name' => 'Budi',
@@ -137,15 +137,26 @@ class WhatsAppPrintBotTest extends TestCase
         ]);
 
         $optionRes->assertStatus(200);
-        $this->assertStringContainsString('RINGKASAN ORDER', $optionRes->json('reply'));
+        $this->assertStringContainsString('Apakah sudah ini saja', $optionRes->json('reply'));
         $this->assertStringContainsString('Rp 12.000', $optionRes->json('reply'));
+        $this->assertNull($optionRes->json('reply_image_url'));
 
         $order->refresh();
-        $this->assertSame(OrderStatus::PENDING_CONFIRMATION, $order->status);
+        $this->assertSame(OrderStatus::DRAFT, $order->status);
         $this->assertSame(12000, $order->estimated_price);
         $this->assertSame('COLOR', $order->color_mode);
         $this->assertSame('LAKBAN', $order->binding_type);
         $this->assertSame(2, $order->copies);
+
+        // Customer confirms ("OKE") -> moves to PENDING_CONFIRMATION & sends RINGKASAN ORDER
+        $confirmRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628129876543',
+            'name' => 'Budi',
+            'message' => 'OKE',
+        ]);
+        $confirmRes->assertStatus(200);
+        $this->assertStringContainsString('RINGKASAN ORDER', $confirmRes->json('reply'));
+        $this->assertSame(OrderStatus::PENDING_CONFIRMATION, $order->fresh()->status);
 
         // Customer sends transfer proof image
         $proof = UploadedFile::fake()->image('bukti-tf.jpg');
@@ -266,6 +277,32 @@ class WhatsAppPrintBotTest extends TestCase
         $polmanOrder = PrintOrder::where('customer_phone', '6281444555666')->firstOrFail();
         $this->assertSame('POLMAN', $polmanOrder->delivery_campus);
         $this->assertStringContainsString('Lobby Bengkel', (string) $polmanOrder->delivery_address);
+
+        // Third flow: natural Indonesian delivery phrasing ("sama minta anterin ke poltekmi ya min titip disatpam")
+        $pdf3 = UploadedFile::fake()->createWithContent('kasus.pdf', $this->sampleTwoPagePdf());
+        $this->post('/api/whatsapp/webhook', [
+            'from' => '6281444555777',
+            'name' => 'Sari',
+            'message' => 'warna a4 2 rangkap jilid',
+            'media_type' => 'document',
+            'media' => $pdf3,
+        ])->assertStatus(200);
+
+        $deliverRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281444555777',
+            'name' => 'Sari',
+            'message' => 'sama minta anterin ke poltekmi ya min titip disatpam',
+        ])->assertStatus(200);
+
+        $this->assertStringContainsString('Apakah sudah ini saja', $deliverRes->json('reply'));
+        $this->assertStringContainsString('ongkir Rp 2.000', $deliverRes->json('reply'));
+
+        $sariOrder = PrintOrder::where('customer_phone', '6281444555777')->firstOrFail();
+        $this->assertSame('DELIVERY', $sariOrder->pickup_method);
+        $this->assertSame('POLTEKMI', $sariOrder->delivery_campus);
+        $this->assertSame(2000, $sariOrder->delivery_fee);
+        $this->assertSame(14000, $sariOrder->estimated_price); // 2*2*1500 + 2*3000 + 2000
+        $this->assertStringContainsString('titip disatpam', (string) $sariOrder->delivery_address);
     }
 
     public function test_bot_adds_closed_notice_while_accepting_orders_outside_operational_hours(): void
@@ -305,7 +342,7 @@ class WhatsAppPrintBotTest extends TestCase
 
             $this->assertStringContainsString('CHAT MASUK DI LUAR JAM OPERASIONAL', $closedUploadReply);
             $this->assertStringContainsString('File Anda tetap masuk antrean dan diproses jam 07.00 WIB besok.', $closedUploadReply);
-            $this->assertStringContainsString('RINGKASAN ORDER', $closedUploadReply);
+            $this->assertStringContainsString('Apakah sudah ini saja', $closedUploadReply);
 
             // Order still created in queue for tomorrow
             $this->assertDatabaseHas('print_orders', [
@@ -323,7 +360,15 @@ class WhatsAppPrintBotTest extends TestCase
             ])->assertStatus(200)->json('reply');
 
             $this->assertStringNotContainsString('CHAT MASUK DI LUAR JAM OPERASIONAL', $followUpClosedReply);
-            $this->assertStringContainsString('RINGKASAN ORDER DIPERBARUI', $followUpClosedReply);
+            $this->assertStringContainsString('Apakah sudah ini saja', $followUpClosedReply);
+
+            // Final confirmation generates final RINGKASAN ORDER
+            $finalClosedReply = $this->postJson('/api/whatsapp/webhook', [
+                'from' => '6281555888999',
+                'name' => 'Budi Malam',
+                'message' => 'fix',
+            ])->assertStatus(200)->json('reply');
+            $this->assertStringContainsString('RINGKASAN ORDER', $finalClosedReply);
 
             // Public page also displays closed-but-open-for-queue banner
             $this->get('/')->assertStatus(200)
@@ -364,7 +409,7 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertStringContainsString('A4, F4 / Folio, A3', $uploadReply);
         $this->assertStringContainsString('Silakan balas bebas sesuai keinginanmu', $uploadReply);
 
-        // 2. Initial choice: "warna a4 1 rangkap" -> 2 * 1000? Wait, COLOR_A4 price = 1500 -> 2*1500 = 3000
+        // 2. Initial choice: "warna a4 1 rangkap" -> shows preview & asks confirmation first
         $firstChoice = $this->postJson('/api/whatsapp/webhook', [
             'from' => '6281777888999',
             'name' => 'Rudi',
@@ -372,8 +417,7 @@ class WhatsAppPrintBotTest extends TestCase
         ])->assertStatus(200);
 
         $firstReply = $firstChoice->json('reply');
-        $this->assertStringContainsString('RINGKASAN ORDER', $firstReply);
-        $this->assertStringContainsString('Ada yang keliru atau mau diubah?', $firstReply);
+        $this->assertStringContainsString('Apakah sudah ini saja', $firstReply);
 
         $order = PrintOrder::where('customer_phone', '6281777888999')->firstOrFail();
         $this->assertSame('COLOR', $order->color_mode);
@@ -382,7 +426,7 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertSame('NONE', $order->binding_type);
 
         // 3. Buyer realizes binding is missing and replies "dengan jilid"
-        // Must preserve COLOR, A4, 1 copy while updating binding -> LAKBAN and recalculating price
+        // Still asks confirmation before generating QRIS, while preserving COLOR/A4/1x & adding LAKBAN
         $reviseBinding = $this->postJson('/api/whatsapp/webhook', [
             'from' => '6281777888999',
             'name' => 'Rudi',
@@ -390,7 +434,7 @@ class WhatsAppPrintBotTest extends TestCase
         ])->assertStatus(200);
 
         $reviseReply = $reviseBinding->json('reply');
-        $this->assertStringContainsString('RINGKASAN ORDER DIPERBARUI', $reviseReply);
+        $this->assertStringContainsString('Apakah sudah ini saja', $reviseReply);
         $order->refresh();
         $this->assertSame('COLOR', $order->color_mode);
         $this->assertSame('A4', $order->paper_size);
@@ -448,6 +492,15 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertSame('BW', $order->color_mode);
         $this->assertSame('NONE', $order->binding_type);
         $this->assertSame(3, $order->copies);
+
+        // 4d. Buyer confirms ("OKE") -> finally promotes to PENDING_CONFIRMATION & sends RINGKASAN ORDER
+        $confirmRudi = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281777888999',
+            'name' => 'Rudi',
+            'message' => 'OKE',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('RINGKASAN ORDER', $confirmRudi->json('reply'));
+        $this->assertSame(OrderStatus::PENDING_CONFIRMATION, $order->fresh()->status);
 
         // 5. Buyer cancels active unprinted order
         $cancelRes = $this->postJson('/api/whatsapp/webhook', [
@@ -545,29 +598,44 @@ class WhatsAppPrintBotTest extends TestCase
             'media' => $pdf,
         ])->assertStatus(200);
 
-        // Natural revision message parsed by Gemini -> Laravel updates DB + recalculates exact official price
+        // Natural revision message parsed by Gemini -> Laravel updates draft & asks confirmation
+        // AND even if AI returns delivery_campus = "OTHER", rule cross-check still detects POLTEKMI + ongkir!
+        PrintTariff::where('code', 'DELIVERY_POLTEKMI')->update(['price' => 2000]);
+
         $revRes = $this->postJson('/api/whatsapp/webhook', [
             'from' => '6281666777888',
             'name' => 'Dewi',
-            'message' => 'min tolong jadikan folio 2 rangkap sekalian jilid spiral dong',
+            'message' => 'min tolong jadikan folio 2 rangkap sekalian jilid spiral sama anterin ke poltekmi titip disatpam',
         ])->assertStatus(200);
 
-        $this->assertStringContainsString('RINGKASAN ORDER DIPERBARUI', $revRes->json('reply'));
+        $this->assertStringContainsString('Apakah sudah ini saja', $revRes->json('reply'));
         $order = PrintOrder::where('customer_phone', '6281666777888')->firstOrFail();
         $this->assertSame('BW', $order->color_mode); // Preserved from initial choice
         $this->assertSame('F4', $order->paper_size);
         $this->assertSame(2, $order->copies);
         $this->assertSame('SPIRAL', $order->binding_type);
+        $this->assertSame('DELIVERY', $order->pickup_method);
+        $this->assertSame('POLTEKMI', $order->delivery_campus);
+        $this->assertSame(2000, $order->delivery_fee);
 
-        // If Gemini errors (HTTP 500), fallback rule-based engine still handles "dengan jilid lakban"
+        // If Gemini errors (HTTP 500), fallback rule-based engine still handles "pakai jilid lakban aja"
         $fallbackRes = $this->postJson('/api/whatsapp/webhook', [
             'from' => '6281666777888',
             'name' => 'Dewi',
             'message' => 'pakai jilid lakban aja',
         ])->assertStatus(200);
 
-        $this->assertStringContainsString('RINGKASAN ORDER DIPERBARUI', $fallbackRes->json('reply'));
+        $this->assertStringContainsString('Apakah sudah ini saja', $fallbackRes->json('reply'));
         $this->assertSame('LAKBAN', $order->fresh()->binding_type);
+
+        // Finalize via confirmation ("fix")
+        $finalizeDewi = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'fix',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('RINGKASAN ORDER', $finalizeDewi->json('reply'));
+        $this->assertSame(OrderStatus::PENDING_CONFIRMATION, $order->fresh()->status);
 
         // 3. Test Admin Gemini Connection button endpoint
         $this->actingAs($admin)->postJson('/admin/settings/gemini/test', [

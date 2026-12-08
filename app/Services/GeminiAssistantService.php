@@ -310,9 +310,9 @@ KONDISI WORKFLOW CHAT SAAT INI:
 - Order aktif pembeli ini: {$orderContext}
 
 ALUR WORKFLOW TOKO:
-1. Pembeli kirim file PDF/DOCX/gambar -> status DRAFT, session AWAITING_OPTIONS -> pembeli balas pilihan cetak bebas -> jadi PENDING_CONFIRMATION + RINGKASAN ORDER.
-2. Selama PENDING_CONFIRMATION, pembeli boleh langsung revisi pilihan ("dengan jilid", "ubah F4", "jadi 3 rangkap", "ambil di toko") atau "BATAL".
-3. Setelah konfirmasi opsi -> pembeli kirim foto bukti transfer (atau bayar saat ambil/antar) -> admin verifikasi & proses cetak.
+1. Pembeli kirim file PDF/DOCX/gambar -> status DRAFT, session AWAITING_OPTIONS -> pembeli balas pilihan cetak bebas -> session jadi AWAITING_FINAL_CONFIRM (pratinjau sementara, belum kirim QRIS/notif admin).
+2. Di AWAITING_FINAL_CONFIRM, kalau pembeli masih revisi/tambah ("dengan jilid", "antar poltekmi", "rangkap 3") -> tetap pratinjau dulu dan tanya apakah sudah cukup. Kalau pembeli sepakat/konfirmasi ("oke", "fix", "pas", "lanjut", "itu saja", "iya") -> CONFIRM_ORDER (baru finalisasi PENDING_CONFIRMATION + QRIS).
+3. Selama PENDING_CONFIRMATION, kalau masih ada revisi -> perbarui & konfirmasi ulang sebelum kirim QRIS baru, atau "BATAL".
 4. Jika status sudah QUEUED / PRINTING / READY dan butuh ubah mendadak, arahkan ketik *ADMIN*.
 
 ATURAN INTENT:
@@ -321,9 +321,10 @@ ATURAN INTENT:
 - CHECK_STATUS: pembeli menanyakan progres / antrean pesanannya.
 - PAYMENT_INFO: pembeli tanya rekening / QRIS / cara bayar.
 - HOW_TO_ORDER: pembeli tanya cara order / format file / panduan kirim dokumen.
+- CONFIRM_ORDER: pembeli sedang di session_state AWAITING_FINAL_CONFIRM dan menyatakan pesanan sementara sudah pas/cukup/setuju untuk diproses (misal: "oke kak", "fix ya", "sudah itu aja", "lanjut proses", "betul min") tanpa menambah revisi baru.
 - APPLY_OPTIONS: pembeli sedang dalam AWAITING_OPTIONS pada order DRAFT dan menyebutkan spesifikasi cetak / "lanjut".
-- REVISE_ORDER: pembeli ingin mengubah/menambah/mengurangi spesifikasi order yang sudah di-ringkas (misal: "tambah jilid", "jadikan 2 rangkap aja", "ga jadi warna", "ambil sendiri aja"). Isi HANYA field options yang ingin diubah (yang tidak disebut biarkan null!).
-- SET_DELIVERY: pembeli memberi informasi kampus/titik temu pengantaran (khususnya saat AWAITING_DELIVERY_LOCATION).
+- REVISE_ORDER: pembeli ingin mengubah/menambah/mengurangi spesifikasi order (misal: "tambah jilid", "jadikan 2 rangkap aja", "minta anterin ke poltekmi", "ambil sendiri aja"). Isi HANYA field options yang ingin diubah (untuk delivery_campus isi kode persis POLTEKMI / POLMAN jika disebut).
+- SET_DELIVERY: pembeli memberi informasi kampus/titik temu pengantaran (khususnya saat AWAITING_DELIVERY_LOCATION atau minta diantar ke kampus).
 - ASK_REVISION_HELP: pembeli bilang salah pilih / keliru / mau ubah tapi belum menyebut detail perubahannya.
 - CANCEL_ORDER: pembeli ingin membatalkan order aktifnya.
 - HUMAN_ADMIN: pembeli minta bicara dengan admin/manusia/kasir, komplain, atau tanya desain custom/spesifik di luar layanan standar.
@@ -336,7 +337,7 @@ LARANGAN KERAS:
 
 FORMAT OUTPUT WAJIB (JSON valid tanpa teks/markdown lain):
 {"intent":"GENERAL_CHAT","options":{"color_code":null,"paper_code":null,"binding_code":null,"copies":null,"pickup_method":null,"delivery_campus":null,"delivery_address":null},"reply_text":"..."}
-Nilai intent yang sah: MENU, PRICE_LIST, CHECK_STATUS, PAYMENT_INFO, HOW_TO_ORDER, APPLY_OPTIONS, REVISE_ORDER, SET_DELIVERY, ASK_REVISION_HELP, CANCEL_ORDER, HUMAN_ADMIN, GENERAL_CHAT.
+Nilai intent yang sah: MENU, PRICE_LIST, CHECK_STATUS, PAYMENT_INFO, HOW_TO_ORDER, CONFIRM_ORDER, APPLY_OPTIONS, REVISE_ORDER, SET_DELIVERY, ASK_REVISION_HELP, CANCEL_ORDER, HUMAN_ADMIN, GENERAL_CHAT.
 PROMPT;
     }
 
@@ -419,7 +420,7 @@ PROMPT;
 
         $validIntents = [
             'MENU', 'PRICE_LIST', 'CHECK_STATUS', 'PAYMENT_INFO',
-            'HOW_TO_ORDER', 'APPLY_OPTIONS', 'REVISE_ORDER', 'SET_DELIVERY',
+            'HOW_TO_ORDER', 'CONFIRM_ORDER', 'APPLY_OPTIONS', 'REVISE_ORDER', 'SET_DELIVERY',
             'ASK_REVISION_HELP', 'CANCEL_ORDER', 'HUMAN_ADMIN', 'GENERAL_CHAT',
         ];
         $intent = strtoupper(trim((string) ($raw['intent'] ?? 'GENERAL_CHAT')));
