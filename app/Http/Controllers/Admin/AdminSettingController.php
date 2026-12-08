@@ -108,7 +108,7 @@ class AdminSettingController extends Controller
             'whatsapp_status_notify' => $request->boolean('whatsapp_status_notify'),
             'telegram_notify_active' => $request->boolean('telegram_notify_active'),
             'ai_enabled' => $request->boolean('ai_enabled'),
-            'gemini_model' => $validated['gemini_model'] ?? ($setting->resolvedGeminiModel() ?: 'gemini-3.5-flash-lite'),
+            'gemini_model' => $validated['gemini_model'] ?? ($setting->resolvedGeminiModel() ?: 'gemini-3.6-flash'),
         ];
 
         if ($request->boolean('remove_qris') && $setting->qris_image_path) {

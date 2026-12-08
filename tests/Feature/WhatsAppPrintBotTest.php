@@ -472,7 +472,7 @@ class WhatsAppPrintBotTest extends TestCase
             'whatsapp_status_notify' => '1',
             'ai_enabled' => '1',
             'gemini_api_key' => 'AIzaSyTestSecretKey12345',
-            'gemini_model' => 'gemini-3.5-flash-lite',
+            'gemini_model' => 'gemini-3.6-flash',
         ])->assertRedirect();
 
         $freshSetting = Setting::current()->fresh();
@@ -571,7 +571,7 @@ class WhatsAppPrintBotTest extends TestCase
 
         // 3. Test Admin Gemini Connection button endpoint
         $this->actingAs($admin)->postJson('/admin/settings/gemini/test', [
-            'gemini_model' => 'gemini-3.5-flash-lite',
+            'gemini_model' => 'gemini-3.6-flash',
         ])->assertStatus(200)->assertJson(['ok' => true]);
     }
 }

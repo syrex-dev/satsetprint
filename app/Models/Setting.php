@@ -62,9 +62,9 @@ class Setting extends Model
 
     public function resolvedGeminiModel(): string
     {
-        $model = trim((string) ($this->gemini_model ?: config('satset.gemini.model', 'gemini-3.5-flash-lite')));
+        $model = trim((string) ($this->gemini_model ?: config('satset.gemini.model', 'gemini-3.6-flash')));
         if ($model === '' || str_starts_with($model, 'gemini-2.')) {
-            return 'gemini-3.5-flash-lite';
+            return 'gemini-3.6-flash';
         }
 
         return $model;
