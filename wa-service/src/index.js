@@ -68,7 +68,6 @@ async function startWhatsApp() {
     sock = makeWASocket({
       version,
       auth: state,
-      printQRInTerminal: true,
       logger,
       browser: ['SatSetPrint', 'Chrome', '1.0.0'],
       defaultQueryTimeoutMs: 60000,
