@@ -84,6 +84,34 @@
         </div>
     </div>
 
+    @if (($metrics['pending'] ?? 0) > 0 || ($metrics['waiting_verification'] ?? 0) > 0)
+        <div class="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-amber-950">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                <span>
+                    @if (($metrics['pending'] ?? 0) > 0)
+                        <strong>{{ $metrics['pending'] }} pesanan</strong> menunggu konfirmasi antrean.
+                    @endif
+                    @if (($metrics['waiting_verification'] ?? 0) > 0)
+                        <strong>{{ $metrics['waiting_verification'] }} bukti bayar</strong> perlu dicek admin.
+                    @endif
+                </span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                @if (($metrics['pending'] ?? 0) > 0)
+                    <a href="{{ route('admin.dashboard', ['status' => 'PENDING_CONFIRMATION']) }}" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 font-semibold text-amber-950 transition">
+                        Lihat Perlu Konfirmasi
+                    </a>
+                @endif
+                @if (($metrics['waiting_verification'] ?? 0) > 0)
+                    <a href="{{ route('admin.dashboard', ['status' => 'WAITING_VERIFICATION']) }}" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 font-semibold text-amber-950 transition">
+                        Cek Bukti Bayar
+                    </a>
+                @endif
+            </div>
+        </div>
+    @endif
+
     <!-- Filter Rail & Search -->
     <div class="bg-white border border-[#E3E1DA] rounded-xl p-3 sm:p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 md:pb-0 text-xs">

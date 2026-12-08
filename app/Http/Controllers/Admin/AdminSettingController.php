@@ -122,7 +122,13 @@ class AdminSettingController extends Controller
 
         $setting->update($data);
 
-        return back()->with('success', 'Pengaturan Sat Set Print berhasil disimpan.');
+        $tab = (string) $request->input('active_tab', 'toko');
+        if (! in_array($tab, ['toko', 'pembayaran', 'whatsapp', 'telegram'], true)) {
+            $tab = 'toko';
+        }
+
+        return redirect()->route('admin.settings.index', ['tab' => $tab])
+            ->with('success', 'Pengaturan Sat Set Print berhasil disimpan.');
     }
 
     public function whatsappStatus(WhatsAppBotService $waBot): JsonResponse

@@ -80,7 +80,17 @@
                                     <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">Bot Aktif</span>
                                 @endif
                             </div>
-                            <div class="text-[11px] font-mono text-[#575B64] truncate">+{{ $selectedSession->phone }} &bull; {{ $selectedSession->state }}</div>
+                            @php
+                                $stateLabels = [
+                                    'IDLE' => 'Siap Melayani',
+                                    'AWAITING_OPTIONS' => 'Menunggu Pilihan Cetak',
+                                    'AWAITING_DELIVERY_LOCATION' => 'Menunggu Titik Antar',
+                                    'AWAITING_PAYMENT_PROOF' => 'Menunggu Bukti Bayar',
+                                    'HUMAN_HANDOFF' => 'Sedang Ditangani Admin',
+                                ];
+                                $readableState = $stateLabels[$selectedSession->state] ?? 'Aktif';
+                            @endphp
+                            <div class="text-[11px] font-mono text-[#575B64] truncate">+{{ $selectedSession->phone }} &bull; <span class="font-sans font-medium">{{ $readableState }}</span></div>
                         </div>
                     </div>
 

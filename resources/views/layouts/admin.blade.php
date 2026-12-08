@@ -74,69 +74,78 @@
             </button>
 
             <div>
-                <div class="sidebar-header h-16 px-5 border-b border-[#E3E1DA] flex items-center justify-between">
+                <div class="sidebar-header h-14 px-4 border-b border-[#E3E1DA] flex items-center justify-between">
                     <a href="{{ route('admin.dashboard') }}" title="Sat Set Print — Antrean Print" class="flex items-center gap-2.5 group min-w-0">
-                        <img src="{{ asset('images/logo.png') }}" alt="Sat Set Print" class="sidebar-brand-full h-10 w-auto object-contain shrink-0 transition group-hover:scale-[1.02]">
+                        <img src="{{ asset('images/logo.png') }}" alt="Sat Set Print" class="sidebar-brand-full h-9 w-auto object-contain shrink-0 transition group-hover:scale-[1.02]">
                         <span class="sidebar-brand-mini hidden w-9 h-9 rounded-lg items-center justify-center shrink-0">
                             <img src="{{ asset('favicon.png') }}" alt="Sat Set Print" class="w-8 h-8 object-contain">
                         </span>
                         <span class="sidebar-label leading-tight border-l border-[#E3E1DA] pl-2.5">
-                            <span class="block text-[11px] font-semibold text-[#141619]">Operator</span>
-                            <span class="block text-[10px] font-medium text-[#717680]">Meja Antrean</span>
+                            <span class="block text-[11px] font-bold text-[#141619]">Panel Admin</span>
+                            <span class="block text-[10px] font-medium text-[#717680]">Meja Operator</span>
                         </span>
                     </a>
                 </div>
 
-                <nav class="p-3 space-y-1 text-[13px]" aria-label="Menu utama">
-                    <a href="{{ route('admin.dashboard') }}" title="Antrean Print"
-                       class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.dashboard') || request()->routeIs('admin.orders.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="3" y="4" width="18" height="16" rx="2"/>
-                            <path d="M7 9h10"/>
-                            <path d="M7 13h6"/>
-                            <path d="M7 17h4"/>
-                        </svg>
-                        <span class="sidebar-label truncate">Antrean Print</span>
-                    </a>
-
-                    <a href="{{ route('admin.chats.index') }}" title="Chat WA & Handoff"
-                       class="sidebar-item flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.chats.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
-                        <span class="flex items-center gap-3">
+                <nav class="p-3 space-y-4 text-[13px]" aria-label="Menu utama">
+                    <div class="space-y-1">
+                        <div class="sidebar-label px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8B909B]">Operasional</div>
+                        <a href="{{ route('admin.dashboard') }}" title="Antrean Print"
+                           class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.dashboard') || request()->routeIs('admin.orders.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
                             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                                <path d="M7 9h10"/>
+                                <path d="M7 13h6"/>
+                                <path d="M7 17h4"/>
                             </svg>
-                            <span class="sidebar-label truncate">Chat WA &amp; Handoff</span>
-                        </span>
-                        <span id="nav-handoff-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-white {{ ($handoffCount ?? 0) > 0 ? '' : 'hidden' }}">{{ $handoffCount ?? 0 }}</span>
-                    </a>
+                            <span class="sidebar-label truncate">Antrean Print</span>
+                        </a>
 
-                    <a href="{{ route('admin.reports.index') }}" title="Laporan & Laba Rugi"
-                       class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.reports.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <line x1="18" y1="20" x2="18" y2="10"/>
-                            <line x1="12" y1="20" x2="12" y2="4"/>
-                            <line x1="6" y1="20" x2="6" y2="14"/>
-                        </svg>
-                        <span class="sidebar-label truncate">Laporan &amp; Omzet</span>
-                    </a>
+                        <a href="{{ route('admin.chats.index') }}" title="Chat WA & Mode Admin"
+                           class="sidebar-item flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.chats.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
+                            <span class="flex items-center gap-3">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                                </svg>
+                                <span class="sidebar-label truncate">Chat WA &amp; Admin</span>
+                            </span>
+                            <span id="nav-handoff-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-white {{ ($handoffCount ?? 0) > 0 ? '' : 'hidden' }}">{{ $handoffCount ?? 0 }}</span>
+                        </a>
+                    </div>
 
-                    <a href="{{ route('admin.tariffs.index') }}" title="Tarif & Finishing"
-                       class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.tariffs.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 2H2v10l9.29 9.29a2.4 2.4 0 0 0 3.42 0l6.58-6.58a2.4 2.4 0 0 0 0-3.42L12 2Z"/>
-                            <path d="M7 7h.01"/>
-                        </svg>
-                        <span class="sidebar-label truncate">Tarif &amp; Finishing</span>
-                    </a>
+                    <div class="space-y-1">
+                        <div class="sidebar-label px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8B909B]">Harga &amp; Keuangan</div>
+                        <a href="{{ route('admin.tariffs.index') }}" title="Tarif, HPP & Urutan"
+                           class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.tariffs.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 2H2v10l9.29 9.29a2.4 2.4 0 0 0 3.42 0l6.58-6.58a2.4 2.4 0 0 0 0-3.42L12 2Z"/>
+                                <path d="M7 7h.01"/>
+                            </svg>
+                            <span class="sidebar-label truncate">Tarif &amp; Finishing</span>
+                        </a>
 
-                    <a href="{{ route('admin.settings.index') }}" title="Bot WA & Pengaturan"
-                       class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.settings.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
-                            <circle cx="12" cy="12" r="3"/>
-                        </svg>
-                        <span class="sidebar-label truncate">Bot WA &amp; Pengaturan</span>
-                    </a>
+                        <a href="{{ route('admin.reports.index') }}" title="Laporan Laba Rugi & Omzet"
+                           class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.reports.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="20" x2="18" y2="10"/>
+                                <line x1="12" y1="20" x2="12" y2="4"/>
+                                <line x1="6" y1="20" x2="6" y2="14"/>
+                            </svg>
+                            <span class="sidebar-label truncate">Laporan &amp; Laba Rugi</span>
+                        </a>
+                    </div>
+
+                    <div class="space-y-1">
+                        <div class="sidebar-label px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8B909B]">Sistem</div>
+                        <a href="{{ route('admin.settings.index') }}" title="Pengaturan Toko & Bot"
+                           class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold transition {{ request()->routeIs('admin.settings.*') ? 'bg-[#141619] text-white shadow-sm' : 'text-[#4B5058] hover:bg-[#F5F4EF] hover:text-[#141619]' }}">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                            <span class="sidebar-label truncate">Pengaturan Toko &amp; Bot</span>
+                        </a>
+                    </div>
                 </nav>
             </div>
 
@@ -211,23 +220,62 @@
             </div>
         </header>
 
-        <!-- Main Workspace -->
-        <main class="flex-1 min-w-0 px-4 py-4 sm:px-6 lg:px-8 lg:py-7 pb-24 lg:pb-10 max-w-6xl w-full mx-auto space-y-5">
-            <!-- Screen-reader & Flash Queue (rendered as floating pop-up toast notifications) -->
-            <div id="flash-toast-queue" class="sr-only" aria-live="polite">
-                @if (session('success'))
-                    <div data-toast-type="success" data-toast-title="Berhasil" data-toast-msg="{{ session('success') }}">{{ session('success') }}</div>
-                @endif
-                @if (session('error'))
-                    <div data-toast-type="error" data-toast-title="Gagal" data-toast-msg="{{ session('error') }}">{{ session('error') }}</div>
-                @endif
-                @if ($errors->any())
-                    <div data-toast-type="error" data-toast-title="Periksa Input" data-toast-msg="{{ $errors->first() }}">{{ $errors->first() }}</div>
-                @endif
-            </div>
+        <!-- Right Workspace Column -->
+        <div class="flex-1 min-w-0 flex flex-col">
+            @php
+                $navSetting = \App\Models\Setting::current();
+                $navStoreOpen = $navSetting->isStoreOpen();
+            @endphp
+            <!-- Desktop Top Status Bar -->
+            <header class="hidden lg:flex h-14 bg-white/95 backdrop-blur border-b border-[#E3E1DA] px-6 xl:px-8 items-center justify-between gap-4 sticky top-0 z-10 shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0 text-xs">
+                    <span class="font-semibold text-[#717680]">{{ $navSetting->store_name ?: 'Sat Set Print' }}</span>
+                    <span class="text-[#C9C5B9]">/</span>
+                    <span class="font-bold text-[#141619] truncate">@yield('title', 'Antrean Print')</span>
+                </div>
 
-            @yield('content')
-        </main>
+                <div class="flex items-center gap-2.5 shrink-0 text-[11px]">
+                    <a href="{{ route('admin.settings.index', ['tab' => 'toko']) }}"
+                       title="Atur Jam Buka & Tutup Toko"
+                       class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-semibold transition {{ $navStoreOpen ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100' : 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100' }}">
+                        <span class="w-2 h-2 rounded-full {{ $navStoreOpen ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
+                        <span>{{ $navStoreOpen ? 'Toko Buka' : 'Toko Tutup' }} &bull; {{ $navSetting->operationalHoursLabel() }}</span>
+                    </a>
+
+                    <a href="{{ route('admin.settings.index', ['tab' => 'whatsapp']) }}"
+                       title="Status Koneksi Bot WhatsApp"
+                       class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-semibold transition {{ $navSetting->whatsapp_bot_active ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100' : 'bg-stone-100 border-stone-200 text-stone-700 hover:bg-stone-200' }}">
+                        <span class="w-2 h-2 rounded-full {{ $navSetting->whatsapp_bot_active ? 'bg-emerald-500' : 'bg-stone-400' }}"></span>
+                        <span>{{ $navSetting->whatsapp_bot_active ? 'Bot WA Aktif' : 'Bot WA Offline' }}</span>
+                    </a>
+
+                    @if (! request()->routeIs('admin.orders.create'))
+                        <a href="{{ route('admin.orders.create') }}"
+                           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141619] hover:bg-[#272A30] text-white text-xs font-semibold transition">
+                            <span>+ Order Baru</span>
+                        </a>
+                    @endif
+                </div>
+            </header>
+
+            <!-- Main Workspace -->
+            <main class="flex-1 min-w-0 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 pb-24 lg:pb-10 max-w-7xl w-full mx-auto space-y-5">
+                <!-- Screen-reader & Flash Queue (rendered as floating pop-up toast notifications) -->
+                <div id="flash-toast-queue" class="sr-only" aria-live="polite">
+                    @if (session('success'))
+                        <div data-toast-type="success" data-toast-title="Berhasil" data-toast-msg="{{ session('success') }}">{{ session('success') }}</div>
+                    @endif
+                    @if (session('error'))
+                        <div data-toast-type="error" data-toast-title="Gagal" data-toast-msg="{{ session('error') }}">{{ session('error') }}</div>
+                    @endif
+                    @if ($errors->any())
+                        <div data-toast-type="error" data-toast-title="Periksa Input" data-toast-msg="{{ $errors->first() }}">{{ $errors->first() }}</div>
+                    @endif
+                </div>
+
+                @yield('content')
+            </main>
+        </div>
 
         <!-- Mobile Bottom Navigation -->
         <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E3E1DA] safe-bottom" aria-label="Navigasi mobile">
