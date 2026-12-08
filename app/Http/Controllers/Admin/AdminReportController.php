@@ -94,21 +94,21 @@ class AdminReportController extends Controller
 
             foreach ($orders as $order) {
                 fputcsv($handle, [
-                    $order->order_code,
-                    $order->created_at?->format('Y-m-d H:i') ?? '',
-                    $order->customer_name,
-                    $order->customer_phone,
-                    $order->paper_size,
-                    $order->colorLabel(),
+                    $this->escapeCsvCell($order->order_code),
+                    $this->escapeCsvCell($order->created_at?->format('Y-m-d H:i') ?? ''),
+                    $this->escapeCsvCell($order->customer_name),
+                    $this->escapeCsvCell($order->customer_phone),
+                    $this->escapeCsvCell($order->paper_size),
+                    $this->escapeCsvCell($order->colorLabel()),
                     $order->total_pages,
                     $order->copies,
-                    $order->bindingLabel(),
-                    $order->pickup_method,
-                    $order->campusShortLabel(),
+                    $this->escapeCsvCell($order->bindingLabel()),
+                    $this->escapeCsvCell($order->pickup_method),
+                    $this->escapeCsvCell($order->campusShortLabel()),
                     $order->delivery_fee,
                     $order->effectivePrice(),
-                    $order->payment_status->label(),
-                    $order->status->label(),
+                    $this->escapeCsvCell($order->payment_status->label()),
+                    $this->escapeCsvCell($order->status->label()),
                 ]);
             }
 
@@ -116,6 +116,16 @@ class AdminReportController extends Controller
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    protected function escapeCsvCell(mixed $value): string
+    {
+        $text = (string) $value;
+        if ($text !== '' && preg_match('/^[\s\x00-\x1F]*[=+\-@]/', $text)) {
+            return "'".$text;
+        }
+
+        return $text;
     }
 
     /**

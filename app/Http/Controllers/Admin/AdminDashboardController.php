@@ -16,6 +16,7 @@ use App\Services\WhatsAppBotService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -48,10 +49,11 @@ class AdminDashboardController extends Controller
         }
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('order_code', 'like', "%{$search}%")
-                    ->orWhere('customer_name', 'like', "%{$search}%")
-                    ->orWhere('customer_phone', 'like', "%{$search}%");
+            $escaped = addcslashes($search, '%_\\');
+            $query->where(function ($q) use ($escaped) {
+                $q->where('order_code', 'like', "%{$escaped}%")
+                    ->orWhere('customer_name', 'like', "%{$escaped}%")
+                    ->orWhere('customer_phone', 'like', "%{$escaped}%");
             });
         }
 
@@ -142,8 +144,8 @@ class AdminDashboardController extends Controller
             if (! $file) {
                 continue;
             }
-            $ext = strtolower($file->getClientOriginalExtension() ?: 'bin');
-            $originalName = $file->getClientOriginalName() ?: ('dokumen-'.now()->format('His').'.'.$ext);
+            $ext = $this->resolveSafeUploadExtension($file);
+            $originalName = $this->sanitizeDownloadName($file->getClientOriginalName(), $ext);
             $storedPath = $file->storeAs("print-files/{$order->order_code}", Str::uuid().'.'.$ext, 'local');
             $absolutePath = Storage::disk('local')->path($storedPath);
             $counted = $pageCounter->count($absolutePath, $ext, $file->getMimeType());
@@ -212,8 +214,8 @@ class AdminDashboardController extends Controller
 
         $added = 0;
         foreach ($request->file('files', []) as $file) {
-            $ext = strtolower($file->getClientOriginalExtension() ?: 'bin');
-            $originalName = $file->getClientOriginalName() ?: ('dokumen-'.now()->format('His').'.'.$ext);
+            $ext = $this->resolveSafeUploadExtension($file);
+            $originalName = $this->sanitizeDownloadName($file->getClientOriginalName(), $ext);
             $storedPath = $file->storeAs("print-files/{$order->order_code}", Str::uuid().'.'.$ext, 'local');
             $absolutePath = Storage::disk('local')->path($storedPath);
             $counted = $pageCounter->count($absolutePath, $ext, $file->getMimeType());
@@ -336,7 +338,7 @@ class AdminDashboardController extends Controller
 
         return response()->download(
             Storage::disk('local')->path($file->stored_path),
-            $file->original_name
+            $this->sanitizeDownloadName($file->original_name, $file->extension)
         );
     }
 
@@ -344,17 +346,57 @@ class AdminDashboardController extends Controller
     {
         abort_unless(Storage::disk('local')->exists($file->stored_path), 404);
 
+        $path = Storage::disk('local')->path($file->stored_path);
+        $detectedMime = strtolower((string) (@mime_content_type($path) ?: $file->mime_type));
+        $safeInlineMimes = [
+            'application/pdf',
+            'image/jpeg',
+            'image/png',
+            'image/webp',
+            'image/gif',
+            'text/plain',
+        ];
         $safeInlineExtensions = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'txt'];
         $ext = strtolower((string) $file->extension);
 
-        if (! in_array($ext, $safeInlineExtensions, true)) {
+        if (! in_array($ext, $safeInlineExtensions, true) || ! in_array($detectedMime, $safeInlineMimes, true)) {
             return response()->download(
-                Storage::disk('local')->path($file->stored_path),
-                $file->original_name
+                $path,
+                $this->sanitizeDownloadName($file->original_name, $file->extension)
             );
         }
 
-        return response()->file(Storage::disk('local')->path($file->stored_path));
+        return response()->file($path, [
+            'Content-Type' => $detectedMime,
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+        ]);
+    }
+
+    protected function resolveSafeUploadExtension(UploadedFile $file): string
+    {
+        $allowed = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'txt', 'rtf'];
+        $guessed = strtolower((string) ($file->guessExtension() ?: $file->getClientOriginalExtension()));
+        if ($guessed === 'jpeg') {
+            $guessed = 'jpg';
+        }
+
+        return in_array($guessed, $allowed, true) ? $guessed : 'bin';
+    }
+
+    protected function sanitizeDownloadName(?string $name, ?string $fallbackExt = null): string
+    {
+        $clean = basename(str_replace(['\\', "\0", "\r", "\n", '"'], '', (string) $name));
+        $clean = preg_replace('/[^\pL\pN\s._()-]/u', '_', $clean) ?? '';
+        $clean = trim($clean, ". \t");
+
+        if ($clean === '') {
+            $ext = preg_replace('/[^a-z0-9]/', '', strtolower((string) $fallbackExt)) ?: 'bin';
+
+            return 'dokumen-'.now()->format('His').'.'.$ext;
+        }
+
+        return Str::limit($clean, 180, '');
     }
 
     public function destroyOrder(PrintOrder $order): RedirectResponse

@@ -10,6 +10,7 @@ use App\Models\PrintOrder;
 use App\Models\PrintTariff;
 use App\Models\Setting;
 use App\Models\WaChatSession;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -43,10 +44,19 @@ class WhatsAppBotService
         return $clean;
     }
 
+    protected function daemonHttp(int $timeoutSeconds = 5): PendingRequest
+    {
+        $secret = (string) config('satset.whatsapp.webhook_secret', '');
+
+        return Http::timeout($timeoutSeconds)->withHeaders(
+            $secret !== '' ? ['X-Daemon-Secret' => $secret] : []
+        );
+    }
+
     public function getStatus(): array
     {
         try {
-            $response = Http::timeout(3)->get("{$this->daemonUrl}/status");
+            $response = $this->daemonHttp(3)->get("{$this->daemonUrl}/status");
             if ($response->successful()) {
                 $data = $response->json();
                 $connected = (bool) ($data['connected'] ?? false);
@@ -84,7 +94,7 @@ class WhatsAppBotService
     public function getQr(): array
     {
         try {
-            $response = Http::timeout(4)->get("{$this->daemonUrl}/qr");
+            $response = $this->daemonHttp(4)->get("{$this->daemonUrl}/qr");
             if ($response->successful()) {
                 return $response->json();
             }
@@ -103,7 +113,7 @@ class WhatsAppBotService
     public function logout(): array
     {
         try {
-            $response = Http::timeout(5)->post("{$this->daemonUrl}/logout");
+            $response = $this->daemonHttp(5)->post("{$this->daemonUrl}/logout");
             Setting::current()->update([
                 'whatsapp_bot_active' => false,
                 'whatsapp_bot_phone' => null,
@@ -123,7 +133,7 @@ class WhatsAppBotService
         }
 
         try {
-            $response = Http::timeout(8)->post("{$this->daemonUrl}/send", [
+            $response = $this->daemonHttp(8)->post("{$this->daemonUrl}/send", [
                 'to' => $normalized,
                 'message' => $message,
             ]);
@@ -358,11 +368,16 @@ class WhatsAppBotService
         string $storeName,
     ): array {
         $lowerCaption = strtolower($caption);
-        $isPaymentProof = $session->state === 'AWAITING_PAYMENT_PROOF'
-            || (($mediaType === 'image' || str_starts_with((string) $file->getMimeType(), 'image/'))
+        $guessedExt = strtolower((string) ($file->guessExtension() ?: $file->getClientOriginalExtension()));
+        if ($guessedExt === 'jpeg') {
+            $guessedExt = 'jpg';
+        }
+        $isRasterImage = in_array($guessedExt, ['jpg', 'png', 'webp', 'gif'], true);
+        $isPaymentProof = ($session->state === 'AWAITING_PAYMENT_PROOF' && $isRasterImage)
+            || (($mediaType === 'image' || $isRasterImage)
                 && preg_match('/\b(bayar|tf|transfer|bukti|lunas|qris)\b/i', $lowerCaption));
 
-        if ($isPaymentProof) {
+        if ($isPaymentProof && $isRasterImage) {
             $unpaidOrder = $session->activeOrder;
             if (! $unpaidOrder || $unpaidOrder->payment_status === PaymentStatus::PAID) {
                 $unpaidOrder = PrintOrder::where('customer_phone', $phone)
@@ -373,7 +388,7 @@ class WhatsAppBotService
             }
 
             if ($unpaidOrder) {
-                $proofPath = $file->store('payment-proofs', 'public');
+                $proofPath = $file->storeAs('payment-proofs', Str::uuid().'.'.$guessedExt, 'public');
                 $unpaidOrder->update([
                     'payment_proof_path' => $proofPath,
                     'payment_status' => PaymentStatus::WAITING_VERIFICATION,
@@ -413,8 +428,11 @@ class WhatsAppBotService
             ]);
         }
 
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'bin');
-        $originalName = $file->getClientOriginalName() ?: ('dokumen-'.now()->format('His').'.'.$ext);
+        $allowedExts = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'png', 'webp', 'gif', 'txt', 'rtf'];
+        $ext = in_array($guessedExt, $allowedExts, true) ? $guessedExt : 'bin';
+        $rawOriginal = basename(str_replace(['\\', "\0", "\r", "\n", '"'], '', (string) $file->getClientOriginalName()));
+        $cleanOriginal = trim((string) preg_replace('/[^\pL\pN\s._()-]/u', '_', $rawOriginal), ". \t");
+        $originalName = $cleanOriginal !== '' ? Str::limit($cleanOriginal, 180, '') : ('dokumen-'.now()->format('His').'.'.$ext);
         $storedPath = $file->storeAs("print-files/{$order->order_code}", Str::uuid().'.'.$ext, 'local');
         $absolutePath = Storage::disk('local')->path($storedPath);
 

@@ -26,6 +26,19 @@ class WhatsAppWebhookController extends Controller
             ]);
         }
 
+        $configuredSecret = (string) config('satset.whatsapp.webhook_secret', '');
+        $providedSecret = (string) ($request->header('X-Webhook-Secret') ?: $request->input('secret', ''));
+
+        if ($configuredSecret === '' && ! app()->runningUnitTests()) {
+            Log::error('[SatSet-Webhook] WHATSAPP_WEBHOOK_SECRET is empty outside test environment.');
+
+            return response()->json(['ok' => false, 'message' => 'Webhook secret is not configured'], 503);
+        }
+
+        if ($configuredSecret !== '' && ! hash_equals($configuredSecret, $providedSecret)) {
+            return response()->json(['ok' => false, 'message' => 'Unauthorized webhook secret'], 401);
+        }
+
         $maxKb = max(1024, (int) config('satset.upload.max_file_size_mb', 25) * 1024);
 
         $validated = $request->validate([
@@ -42,13 +55,6 @@ class WhatsAppWebhookController extends Controller
                 'mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png,webp,gif,txt,rtf',
             ],
         ]);
-
-        $configuredSecret = (string) config('satset.whatsapp.webhook_secret', '');
-        $providedSecret = (string) ($request->header('X-Webhook-Secret') ?: ($validated['secret'] ?? ''));
-
-        if ($configuredSecret !== '' && ! hash_equals($configuredSecret, $providedSecret)) {
-            return response()->json(['ok' => false, 'message' => 'Unauthorized webhook secret'], 401);
-        }
 
         try {
             $result = $botService->handleIncomingWebhook(

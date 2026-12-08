@@ -517,4 +517,55 @@ class AdminDashboardTest extends TestCase
             ->assertSee('DANA')
             ->assertSee('083126005188');
     }
+
+    public function test_security_headers_and_defensive_protections(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->get('/login')
+            ->assertStatus(200)
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        // Reject dangerous javascript: URI in store_maps_url
+        $this->actingAs($admin)->post('/admin/settings', [
+            'store_name' => 'Sat Set Print',
+            'store_maps_url' => 'javascript:alert(1)',
+        ])->assertSessionHasErrors('store_maps_url');
+
+        // Even if corrupted in DB directly, mapsLink refuses non-http/https schemes
+        $setting = Setting::current();
+        $setting->update(['store_maps_url' => 'javascript:alert(1)', 'store_address' => 'Majalengka']);
+        $this->assertStringStartsWith('https://www.google.com/maps/search/', (string) $setting->fresh()->mapsLink());
+
+        // CSV Formula Injection neutralization
+        PrintOrder::create([
+            'order_code' => 'SSP-261208-888',
+            'customer_name' => '=CMD|\' /C calc\'!A0',
+            'customer_phone' => '628123456789',
+            'paper_size' => 'A4',
+            'color_mode' => 'BW',
+            'copies' => 1,
+            'binding_type' => 'NONE',
+            'total_pages' => 2,
+            'estimated_price' => 1000,
+            'status' => OrderStatus::QUEUED,
+            'payment_status' => PaymentStatus::PAID,
+        ]);
+
+        $csvResponse = $this->actingAs($admin)->get('/admin/reports/export?period=today')
+            ->assertStatus(200);
+        $csvContent = $csvResponse->streamedContent();
+        $this->assertStringContainsString("'=CMD|", $csvContent);
+
+        // Daemon requests include X-Daemon-Secret when configured
+        config(['satset.whatsapp.webhook_secret' => 'rahasia-daemon-123']);
+        Http::fake([
+            'http://127.0.0.1:3200/status' => Http::response(['connected' => true, 'phone' => '628111'], 200),
+        ]);
+
+        $this->actingAs($admin)->getJson('/admin/settings/whatsapp/status')->assertStatus(200);
+        Http::assertSent(fn ($req) => $req->hasHeader('X-Daemon-Secret', 'rahasia-daemon-123'));
+    }
 }

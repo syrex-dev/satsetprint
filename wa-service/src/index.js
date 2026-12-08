@@ -9,6 +9,7 @@ import pino from 'pino';
 import QRCode from 'qrcode';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 
@@ -17,9 +18,11 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const HOST = process.env.HOST || '127.0.0.1';
 const PORT = parseInt(process.env.PORT || '3200', 10);
 const LARAVEL_WEBHOOK_URL = process.env.LARAVEL_WEBHOOK_URL || 'http://127.0.0.1:8000/api/whatsapp/webhook';
 const LARAVEL_WEBHOOK_SECRET = process.env.LARAVEL_WEBHOOK_SECRET || '';
+const DAEMON_SECRET = process.env.WA_DAEMON_SECRET || LARAVEL_WEBHOOK_SECRET || '';
 const SESSION_DIR = path.resolve(__dirname, '..', process.env.SESSION_DIR || 'wa-session');
 
 const logger = pino({ level: 'warn' });
@@ -167,7 +170,11 @@ async function startWhatsApp() {
             }
             await fetch(LARAVEL_WEBHOOK_URL, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                ...(LARAVEL_WEBHOOK_SECRET ? { 'X-Webhook-Secret': LARAVEL_WEBHOOK_SECRET } : {})
+              },
               body: JSON.stringify({
                 from: senderPhone,
                 name: pushName,
@@ -204,13 +211,20 @@ async function startWhatsApp() {
 
             webhookRes = await fetch(LARAVEL_WEBHOOK_URL, {
               method: 'POST',
-              headers: { Accept: 'application/json' },
+              headers: {
+                Accept: 'application/json',
+                ...(LARAVEL_WEBHOOK_SECRET ? { 'X-Webhook-Secret': LARAVEL_WEBHOOK_SECRET } : {})
+              },
               body: formData
             });
           } else {
             webhookRes = await fetch(LARAVEL_WEBHOOK_URL, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                ...(LARAVEL_WEBHOOK_SECRET ? { 'X-Webhook-Secret': LARAVEL_WEBHOOK_SECRET } : {})
+              },
               body: JSON.stringify({
                 from: senderPhone,
                 name: pushName,
@@ -240,22 +254,25 @@ async function startWhatsApp() {
 
           if (replyImageUrl && typeof replyImageUrl === 'string') {
             try {
-              let imgRes = null;
-              try {
-                const localUrl = new URL(replyImageUrl);
-                const webhookOrigin = new URL(LARAVEL_WEBHOOK_URL).origin;
-                imgRes = await fetch(`${webhookOrigin}${localUrl.pathname}`);
-              } catch {}
-              if (!imgRes || !imgRes.ok) {
-                imgRes = await fetch(replyImageUrl);
-              }
-              if (imgRes && imgRes.ok) {
-                const imgBuf = Buffer.from(await imgRes.arrayBuffer());
-                const sentImg = await sock.sendMessage(remoteJid, {
-                  image: imgBuf,
-                  caption: responseData?.reply_image_caption || 'QRIS Pembayaran'
+              const localUrl = new URL(replyImageUrl);
+              const webhookOrigin = new URL(LARAVEL_WEBHOOK_URL).origin;
+              if (localUrl.pathname.startsWith('/storage/')) {
+                const imgRes = await fetch(`${webhookOrigin}${localUrl.pathname}`, {
+                  signal: AbortSignal.timeout(10000)
                 });
-                trackBotMessage(sentImg);
+                if (imgRes.ok) {
+                  const contentLength = parseInt(imgRes.headers.get('content-length') || '0', 10);
+                  if (contentLength <= 5 * 1024 * 1024) {
+                    const imgBuf = Buffer.from(await imgRes.arrayBuffer());
+                    if (imgBuf.length > 0 && imgBuf.length <= 5 * 1024 * 1024) {
+                      const sentImg = await sock.sendMessage(remoteJid, {
+                        image: imgBuf,
+                        caption: responseData?.reply_image_caption || 'QRIS Pembayaran'
+                      });
+                      trackBotMessage(sentImg);
+                    }
+                  }
+                }
               }
             } catch (imgErr) {
               console.error('[SatSet-WA] Failed to send reply image:', imgErr?.message || imgErr);
@@ -274,7 +291,29 @@ async function startWhatsApp() {
 }
 
 const app = express();
-app.use(express.json());
+app.disable('x-powered-by');
+app.use(express.json({ limit: '256kb' }));
+
+function timingSafeMatch(expected, provided) {
+  const a = Buffer.from(String(expected || ''), 'utf8');
+  const b = Buffer.from(String(provided || ''), 'utf8');
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+app.use((req, res, next) => {
+  if (!DAEMON_SECRET) {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ ok: false, message: 'Daemon secret is not configured' });
+    }
+    return next();
+  }
+  const provided = req.get('x-daemon-secret') || '';
+  if (!timingSafeMatch(DAEMON_SECRET, provided)) {
+    return res.status(401).json({ ok: false, message: 'Unauthorized' });
+  }
+  return next();
+});
 
 app.get('/status', (req, res) => {
   res.json({
@@ -295,8 +334,8 @@ app.get('/qr', (req, res) => {
 
 app.post('/send', async (req, res) => {
   const { to, message } = req.body;
-  if (!to || !message) {
-    return res.status(400).json({ ok: false, message: 'Missing "to" or "message"' });
+  if (!to || !message || String(message).length > 4096) {
+    return res.status(400).json({ ok: false, message: 'Missing or oversized "to" / "message"' });
   }
   if (!isConnected || !sock) {
     return res.status(503).json({ ok: false, message: 'WhatsApp bot is not connected' });
@@ -358,7 +397,7 @@ app.post('/restart', async (req, res) => {
   return res.json({ ok: true });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[SatSet-WA] Running on http://127.0.0.1:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`[SatSet-WA] Running on http://${HOST}:${PORT}`);
   startWhatsApp();
 });

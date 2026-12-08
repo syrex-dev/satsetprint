@@ -30,7 +30,7 @@ class AdminSettingController extends Controller
             'store_tagline' => ['nullable', 'string', 'max:150'],
             'business_hours' => ['nullable', 'string', 'max:100'],
             'store_address' => ['nullable', 'string', 'max:255'],
-            'store_maps_url' => ['nullable', 'url', 'max:500'],
+            'store_maps_url' => ['nullable', 'url:http,https', 'max:500'],
             'admin_whatsapp' => ['nullable', 'string', 'max:30'],
             'bank_account_info' => ['nullable', 'string', 'max:500'],
             'payment_methods' => ['nullable', 'array', 'max:20'],

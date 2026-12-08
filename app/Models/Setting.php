@@ -52,7 +52,10 @@ class Setting extends Model
     {
         $custom = trim((string) $this->store_maps_url);
         if ($custom !== '') {
-            return $custom;
+            $scheme = strtolower((string) parse_url($custom, PHP_URL_SCHEME));
+            if (in_array($scheme, ['http', 'https'], true)) {
+                return $custom;
+            }
         }
 
         $address = trim((string) $this->store_address);

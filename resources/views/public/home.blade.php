@@ -437,7 +437,7 @@
                                                 @endif
                                             </div>
                                             @if ($pm['account_number'] !== '')
-                                                <button type="button" onclick="copyLiteralText('{{ $pm['account_number'] }}', this)"
+                                                <button type="button" data-copy="{{ $pm['account_number'] }}" onclick="copyLiteralText(this.dataset.copy, this)"
                                                         class="px-2.5 py-1.5 rounded-lg bg-white border border-[#DBD8CE] hover:bg-[#EFEDE6] text-[11px] font-semibold text-[#141619] cursor-pointer shrink-0 transition">
                                                     Salin
                                                 </button>
@@ -471,7 +471,7 @@
                                     Download QRIS
                                 </a>
                             </div>
-                            <button type="button" onclick="openQrisModal('{{ asset('storage/' . $setting->qris_image_path) }}')"
+                            <button type="button" data-src="{{ asset('storage/' . $setting->qris_image_path) }}" onclick="openQrisModal(this.dataset.src)"
                                     class="block rounded-xl overflow-hidden border border-[#DBD8CE] bg-white p-2.5 cursor-zoom-in hover:border-[#141619] transition">
                                 <img src="{{ asset('storage/' . $setting->qris_image_path) }}" alt="QRIS Pembayaran" class="mx-auto max-h-52 object-contain">
                             </button>
