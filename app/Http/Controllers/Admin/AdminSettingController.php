@@ -97,7 +97,7 @@ class AdminSettingController extends Controller
         ]);
 
         $setting = Setting::current();
-        $msg = $validated['message'] ?: "*[TEST SAT SET PRINT]*\nBot WhatsApp {$setting->store_name} terhubung normal.";
+        $msg = ($validated['message'] ?? null) ?: "*[TEST SAT SET PRINT]*\nBot WhatsApp {$setting->store_name} terhubung normal.";
         $res = $waBot->sendTextMessage($validated['phone'], $msg);
 
         return response()->json($res, ! empty($res['ok']) ? 200 : 400);

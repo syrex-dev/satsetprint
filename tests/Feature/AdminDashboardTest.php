@@ -465,4 +465,18 @@ class AdminDashboardTest extends TestCase
         ])->assertStatus(200)
             ->assertJson(['ok' => true]);
     }
+
+    public function test_admin_can_send_whatsapp_test_message_without_custom_message(): void
+    {
+        $admin = User::factory()->create();
+
+        Http::fake([
+            'http://127.0.0.1:3200/send' => Http::response(['ok' => true], 200),
+        ]);
+
+        $this->actingAs($admin)->postJson('/admin/settings/whatsapp/test', [
+            'phone' => '6283126005188',
+        ])->assertStatus(200)
+            ->assertJson(['ok' => true]);
+    }
 }
