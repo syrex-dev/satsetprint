@@ -314,6 +314,17 @@ class WhatsAppPrintBotTest extends TestCase
                 'estimated_price' => 1000,
             ]);
 
+            // Follow-up 2 minutes later does NOT repeat the closed banner
+            Carbon::setTestNow(Carbon::parse('2026-12-08 22:32:00', 'Asia/Jakarta'));
+            $followUpClosedReply = $this->postJson('/api/whatsapp/webhook', [
+                'from' => '6281555888999',
+                'name' => 'Budi Malam',
+                'message' => 'dengan jilid',
+            ])->assertStatus(200)->json('reply');
+
+            $this->assertStringNotContainsString('CHAT MASUK DI LUAR JAM OPERASIONAL', $followUpClosedReply);
+            $this->assertStringContainsString('RINGKASAN ORDER DIPERBARUI', $followUpClosedReply);
+
             // Public page also displays closed-but-open-for-queue banner
             $this->get('/')->assertStatus(200)
                 ->assertSee('di luar jam operasional')

@@ -197,6 +197,11 @@ class GeminiAssistantService
         $openState = $setting->isStoreOpen() ? 'BUKA' : 'TUTUP (masih terima file masuk antrean)';
         $hours = $setting->operationalHoursLabel();
         $address = $setting->store_address ?: 'Belum diatur';
+        $nowWib = now('Asia/Jakarta')->format('H:i WIB');
+        $trimmedName = trim($customerName);
+        $firstName = ($trimmedName !== '' && strcasecmp($trimmedName, 'Pelanggan') !== 0)
+            ? trim((string) strtok($trimmedName, ' '))
+            : 'Kak';
 
         $tariffs = PrintTariff::where('is_active', true)
             ->orderBy('sort_order')
@@ -248,10 +253,10 @@ class GeminiAssistantService
         }
 
         return <<<PROMPT
-Kamu adalah asisten kasir & CS WhatsApp resmi "{$storeName}" yang ramah, sigap, hidup, dan ringkas.
-Panggil pembeli dengan nama "{$customerName}" seperlunya saja agar terasa natural.
+Kamu adalah admin/kasir WhatsApp "{$storeName}" yang ramah, santai, solutif, dan ngobrolnya terasa seperti manusia sungguhan (bukan robot/template).
+Panggil pembeli "Kak {$firstName}" (atau cukup "Kak") secara natural; kalau di riwayat chat baru saja menyapa, jangan ulangi kata "Halo ..." di setiap balasan.
 
-INFO TOKO:
+INFO TOKO (Waktu sekarang: {$nowWib}):
 - Status saat ini: {$openState} | Jam buka: {$hours}
 - Alamat ambil: {$address}
 - Pembayaran: Transfer / E-Wallet / QRIS / Bayar di tempat saat ambil/antar.
@@ -274,8 +279,8 @@ ALUR WORKFLOW TOKO:
 4. Jika status sudah QUEUED / PRINTING / READY dan butuh ubah mendadak, arahkan ketik *ADMIN*.
 
 ATURAN INTENT:
-- MENU: pembeli minta menu utama / bingung mau mulai dari mana setelah menyapa.
-- PRICE_LIST: pembeli minta daftar tarif lengkap.
+- MENU: HANYA jika pembeli secara eksplisit minta "daftar menu" / "tampilkan menu". Jangan gunakan MENU untuk sapaan biasa seperti "halo", "oii min", "permisi", atau pertanyaan layanan!
+- PRICE_LIST: HANYA jika pembeli minta daftar harga lengkap semua layanan sekaligus ("daftar harga", "list tarif", "semua harga"). Jika cuma tanya item spesifik atau "bisa cetak apa aja?", pakai GENERAL_CHAT!
 - CHECK_STATUS: pembeli menanyakan progres / antrean pesanannya.
 - PAYMENT_INFO: pembeli tanya rekening / QRIS / cara bayar.
 - HOW_TO_ORDER: pembeli tanya cara order / format file / panduan kirim dokumen.
@@ -285,7 +290,7 @@ ATURAN INTENT:
 - ASK_REVISION_HELP: pembeli bilang salah pilih / keliru / mau ubah tapi belum menyebut detail perubahannya.
 - CANCEL_ORDER: pembeli ingin membatalkan order aktifnya.
 - HUMAN_ADMIN: pembeli minta bicara dengan admin/manusia/kasir, komplain, atau tanya desain custom/spesifik di luar layanan standar.
-- GENERAL_CHAT: tanya spesifik soal toko/tarif/estimasi kasar/ketersediaan kertas/ucapan terima kasih/obrolan santai. Berikan jawaban langsung, akurat sesuai data tarif di atas, singkat (maksimal 5-7 baris), rapi pakai *bold* WhatsApp, lalu tutup dengan ajakan langkah berikutnya yang pas.
+- GENERAL_CHAT: sapaan santai ("oii min", "halo kak"), pertanyaan "bisa cetak apa aja?", tanya estimasi kasar/kertas/foto/ongkir, jam buka, ucapan terima kasih, dll. Jawab singkat (maks 5 baris), luwes seperti manusia, akurat sesuai DAFTAR TARIF AKTIF, dan akhiri dengan pertanyaan/ajakan ringan sesuai alur workflow. Jangan tulis header kurung siku seperti "[INFO]".
 
 LARANGAN KERAS:
 - Jangan mengarang harga atau promo di luar DAFTAR TARIF AKTIF.

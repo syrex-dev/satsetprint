@@ -344,8 +344,8 @@ class WhatsAppBotService
             return $this->reply($cleanFrom, $session->active_order_id, $this->getMainMenuText($name, $storeName, $setting));
         }
 
-        // Exact short single-token greetings without extra question -> instant main menu
-        if ($this->isExactShortGreeting($stripped) && ! ($session->activeOrder && in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_DELIVERY_LOCATION'], true))) {
+        // Exact short single-token greetings without extra question -> instant main menu only when Gemini is off
+        if (! $setting->hasGeminiEnabled() && $this->isExactShortGreeting($stripped) && ! ($session->activeOrder && in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_DELIVERY_LOCATION'], true))) {
             return $this->reply($cleanFrom, $session->active_order_id, $this->getMainMenuText($name, $storeName, $setting));
         }
 
@@ -1427,7 +1427,24 @@ class WhatsAppBotService
 
     protected function reply(string $phone, ?int $orderId, string $text, array $extra = []): array
     {
-        $closedBanner = Setting::current()->closedBannerForBot();
+        $setting = Setting::current();
+        $closedBanner = $setting->closedBannerForBot();
+        if ($closedBanner) {
+            $bannerKeyword = $setting->is_force_closed
+                ? 'TOKO SEDANG TUTUP SEMENTARA'
+                : 'CHAT MASUK DI LUAR JAM OPERASIONAL';
+
+            $alreadyNotifiedClosed = ChatLog::where('phone', $phone)
+                ->where('direction', 'OUT')
+                ->where('created_at', '>=', now()->subMinutes(60))
+                ->where('message', 'like', "%{$bannerKeyword}%")
+                ->exists();
+
+            if ($alreadyNotifiedClosed) {
+                $closedBanner = null;
+            }
+        }
+
         $finalText = $closedBanner ? "{$closedBanner}\n\n{$text}" : $text;
 
         ChatLog::create([
