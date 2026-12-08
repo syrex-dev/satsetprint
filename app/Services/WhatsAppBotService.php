@@ -428,6 +428,57 @@ class WhatsAppBotService
             }
         }
 
+        // 4.6 Instant natural responses (<20ms) for clear status inquiries, thank-yous, and open-hours checks
+        if (! $this->hasPrintOptionKeywords($lowerText) && ! $this->isCancelOrderIntent($lowerText) && ! $this->isPureRevisionIntent($stripped, $lowerText)) {
+            $firstName = trim((string) strtok(trim($name), ' ')) ?: 'Kak';
+            if (strcasecmp($firstName, 'Pelanggan') === 0) {
+                $firstName = 'Kak';
+            }
+            $isSunda = (bool) preg_match('/\b(maneh|urang|teu|tiasa|sabaraha|kumaha|punten|atuh|deui|haturnuhun|nuhun|nuhunken|nuhunkeun|pami|tos|atos|engke|kang|teh|abi|abdi|lajeng\w*|muhun)\b/i', $lowerText);
+
+            if (preg_match('/\b(haturnuhun|hatur nuhun|nuhun|nuhunken|nuhunkeun|makasih|makasi|terima kasih|terimakasih|thanks|tq|ditunggu)\b/i', $lowerText)
+                && ! preg_match('/\b(berapa|brp|sabaraha|ongkir|harga|kertas|buka|tutup|gimana cara|bisa cetak|sudah selesai|tos beres teu|teu acan)\b/i', $lowerText)
+            ) {
+                $orderCode = $session->activeOrder?->order_code;
+                if ($isSunda) {
+                    $tail = $orderCode
+                        ? " Siap, upami pesenan *#{$orderCode}* parantos beres engke langsung dikabaran di WA ieu nya."
+                        : ' Mangga kabaran deui iraha wae upami bade ngeprint deui.';
+
+                    return $this->reply($cleanFrom, $session->active_order_id, "Sami-sami Kang/Teh {$firstName}! 😊{$tail}");
+                }
+
+                $tail = $orderCode
+                    ? " Siap, nanti kalau order *#{$orderCode}* sudah selesai langsung kami kabari lewat WA ini ya."
+                    : ' Kabari lagi kapan saja ya kalau ada dokumen yang mau dicetak.';
+
+                return $this->reply($cleanFrom, $session->active_order_id, "Sama-sama Kak {$firstName}! 😊{$tail}");
+            }
+
+            if (preg_match('/\b(tos beres|tos rengse|atos beres|teu acan beres|udah selesai|sudah selesai|udah beres|sudah beres|udah jadi|sudah jadi|gimana pesanan|gimana pesenan|status pesanan|status order|pesenan abi|pesanan saya|cek antrean|antrean nomor)\b/i', $lowerText)
+                && ! preg_match('/\b(kalau|kalo|pami|upami|pas|nanti|dikabaran|kabarin)\b/i', $lowerText)
+            ) {
+                return $this->lookupLatestOrdersByPhone($cleanFrom, $name, $storeName, $setting);
+            }
+
+            if (preg_match('/\b(buka gak|buka ga|buka teu|masih buka|lagi buka|buka jam berapa|tutup jam berapa|tos tutup|udah tutup|jam buka|jam operasional)\b/i', $lowerText)) {
+                $hours = $setting->operationalHoursLabel();
+                if ($setting->isStoreOpen()) {
+                    return $this->reply(
+                        $cleanFrom,
+                        $session->active_order_id,
+                        "Masih buka dong Kak {$firstName}! 😊 Jam operasional kami *{$hours}*.\n\nLangsung kirim filenya di chat ini ya kalau mau print sekarang."
+                    );
+                }
+
+                return $this->reply(
+                    $cleanFrom,
+                    $session->active_order_id,
+                    "Saat ini toko sedang *TUTUP* ya Kak {$firstName} (buka lagi *{$hours}*).\n\nTapi tenang, file bisa langsung dikirim sekarang biar masuk antrean pertama pas toko buka!"
+                );
+            }
+        }
+
         // 5. Gemini Cloud AI Assistant (if enabled) -> natural conversation, Q&A, and nuanced phrasing
         if ($setting->hasGeminiEnabled()) {
             $aiResult = $this->gemini->interpretAndReply(
@@ -782,13 +833,16 @@ class WhatsAppBotService
             'sudah ini saja', 'udah ini saja', 'cukup', 'cukup itu aja', 'pas', 'pas min', 'pas kak',
             'betul', 'benar', 'bener', 'lanjut', 'proses', 'gas', 'gasmin', 'konfirmasi',
             'cetak aja', 'jadi', 'ya', 'iya', 'iya betul', 'iya bener',
+            'lajeng', 'lajengken', 'lajengkeun', 'lajengken atuh', 'lajengkeun atuh',
+            'mangga', 'mangga atuh', 'mangga lajengken', 'teraskeun', 'teraskeun atuh',
+            'enya', 'hayu', 'gaskeun',
         ];
 
         if (in_array($stripped, $exact, true)) {
             return true;
         }
 
-        return (bool) preg_match('/^(?:oke|ok|fix|sip|siap|sudah|udah|pas|betul|bener|iya|ya)\b.*(?:saja|aja|lanjut|proses|cukup|sesuai|pas|betul|bener)\b/i', $stripped);
+        return (bool) preg_match('/^(?:oke|ok|fix|sip|siap|sudah|udah|pas|betul|bener|iya|ya|mangga|muhun|enya)\b.*(?:saja|aja|lanjut|proses|cukup|sesuai|pas|betul|bener|lajeng\w*|teraskeun)\b/i', $stripped);
     }
 
     protected function cancelActiveOrder(WaChatSession $session, PrintOrder $order, string $phone, string $name): array

@@ -724,14 +724,29 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertStringContainsString('Muhun tiasa pisan Kang/Teh Dewi', (string) $sundaFallbackRes->json('reply'));
         $this->assertStringNotContainsString('draf order', (string) $sundaFallbackRes->json('reply'));
 
-        // Finalize via confirmation ("fix")
+        // Finalize via Sunda confirmation ("lajengken atuh") — instant fast-path
         $finalizeDewi = $this->postJson('/api/whatsapp/webhook', [
             'from' => '6281666777888',
             'name' => 'Dewi',
-            'message' => 'fix',
+            'message' => 'lajengken atuh',
         ])->assertStatus(200);
         $this->assertStringContainsString('RINGKASAN ORDER', $finalizeDewi->json('reply'));
         $this->assertSame(OrderStatus::PENDING_CONFIRMATION, $order->fresh()->status);
+
+        // Instant Sunda status inquiry & thank-you closing (zero Gemini latency)
+        $statusDewi = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'tos beres teu acan nya pesenan abi?',
+        ])->assertStatus(200);
+        $this->assertStringContainsString($order->order_code, (string) $statusDewi->json('reply'));
+
+        $thanksDewi = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'haturnuhun, nuhunken dikabaran pami tos beres',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('Sami-sami Kang/Teh Dewi', (string) $thanksDewi->json('reply'));
 
         // 3. Test Admin Gemini Connection button endpoint
         $this->actingAs($admin)->postJson('/admin/settings/gemini/test', [

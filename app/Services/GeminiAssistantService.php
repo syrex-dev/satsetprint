@@ -139,16 +139,16 @@ class GeminiAssistantService
         $systemPrompt = $this->buildSystemPrompt($setting, $session, $customerName, $activeOrder);
         $historyContents = $this->buildHistoryContents($phone, $userMessage);
 
-        $candidates = array_values(array_unique([
+        $candidates = array_slice(array_values(array_unique([
             $model,
             'gemini-flash-lite-latest',
             'gemini-3.5-flash-lite',
-        ]));
+        ])), 0, 2);
 
         foreach ($candidates as $idx => $candidateModel) {
             $genConfig = [
                 'temperature' => 0.45,
-                'maxOutputTokens' => 300,
+                'maxOutputTokens' => 220,
                 'responseMimeType' => 'application/json',
             ];
             if (str_starts_with($candidateModel, 'gemini-3')) {
@@ -157,7 +157,7 @@ class GeminiAssistantService
 
             try {
                 $response = Http::connectTimeout(2)
-                    ->timeout($idx === 0 ? 11.0 : 8.5)
+                    ->timeout($idx === 0 ? 5.5 : 4.0)
                     ->withOptions(['force_ip_resolve' => 'v4'])
                     ->withHeaders([
                         'Content-Type' => 'application/json',

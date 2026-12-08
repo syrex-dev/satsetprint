@@ -186,55 +186,61 @@ async function startWhatsApp() {
             continue;
           }
 
-          // Show typing indicator immediately while backend processes / calls AI
+          // Show and keep typing indicator alive while backend processes / calls AI
           sock.sendPresenceUpdate('composing', remoteJid).catch(() => {});
+          const typingInterval = setInterval(() => {
+            sock.sendPresenceUpdate('composing', remoteJid).catch(() => {});
+          }, 4000);
 
           let webhookRes;
+          try {
+            if (hasMedia) {
+              const mediaBuffer = await downloadMediaMessage(
+                msg,
+                'buffer',
+                {},
+                { logger, reuploadRequest: sock.updateMediaMessage }
+              );
 
-          if (hasMedia) {
-            const mediaBuffer = await downloadMediaMessage(
-              msg,
-              'buffer',
-              {},
-              { logger, reuploadRequest: sock.updateMediaMessage }
-            );
+              const mediaType = docMsg ? 'document' : 'image';
+              const mime = docMsg?.mimetype || imgMsg?.mimetype || 'application/octet-stream';
+              const fallbackExt = mime.includes('pdf') ? 'pdf' : (mime.includes('png') ? 'png' : 'jpg');
+              const fileName = docMsg?.fileName || `lampiran-${Date.now()}.${fallbackExt}`;
 
-            const mediaType = docMsg ? 'document' : 'image';
-            const mime = docMsg?.mimetype || imgMsg?.mimetype || 'application/octet-stream';
-            const fallbackExt = mime.includes('pdf') ? 'pdf' : (mime.includes('png') ? 'png' : 'jpg');
-            const fileName = docMsg?.fileName || `lampiran-${Date.now()}.${fallbackExt}`;
+              const formData = new FormData();
+              formData.append('from', senderPhone);
+              formData.append('name', pushName);
+              formData.append('message', text.trim());
+              formData.append('media_type', mediaType);
+              formData.append('secret', LARAVEL_WEBHOOK_SECRET);
+              formData.append('media', new Blob([mediaBuffer], { type: mime }), fileName);
 
-            const formData = new FormData();
-            formData.append('from', senderPhone);
-            formData.append('name', pushName);
-            formData.append('message', text.trim());
-            formData.append('media_type', mediaType);
-            formData.append('secret', LARAVEL_WEBHOOK_SECRET);
-            formData.append('media', new Blob([mediaBuffer], { type: mime }), fileName);
-
-            webhookRes = await fetch(LARAVEL_WEBHOOK_URL, {
-              method: 'POST',
-              headers: {
-                Accept: 'application/json',
-                ...(LARAVEL_WEBHOOK_SECRET ? { 'X-Webhook-Secret': LARAVEL_WEBHOOK_SECRET } : {})
-              },
-              body: formData
-            });
-          } else {
-            webhookRes = await fetch(LARAVEL_WEBHOOK_URL, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                ...(LARAVEL_WEBHOOK_SECRET ? { 'X-Webhook-Secret': LARAVEL_WEBHOOK_SECRET } : {})
-              },
-              body: JSON.stringify({
-                from: senderPhone,
-                name: pushName,
-                message: text.trim(),
-                secret: LARAVEL_WEBHOOK_SECRET
-              })
-            });
+              webhookRes = await fetch(LARAVEL_WEBHOOK_URL, {
+                method: 'POST',
+                headers: {
+                  Accept: 'application/json',
+                  ...(LARAVEL_WEBHOOK_SECRET ? { 'X-Webhook-Secret': LARAVEL_WEBHOOK_SECRET } : {})
+                },
+                body: formData
+              });
+            } else {
+              webhookRes = await fetch(LARAVEL_WEBHOOK_URL, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Accept: 'application/json',
+                  ...(LARAVEL_WEBHOOK_SECRET ? { 'X-Webhook-Secret': LARAVEL_WEBHOOK_SECRET } : {})
+                },
+                body: JSON.stringify({
+                  from: senderPhone,
+                  name: pushName,
+                  message: text.trim(),
+                  secret: LARAVEL_WEBHOOK_SECRET
+                })
+              });
+            }
+          } finally {
+            clearInterval(typingInterval);
           }
 
           if (!webhookRes.ok) {
