@@ -71,7 +71,7 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
                 <label for="manual_pages" class="block font-semibold text-[#141619] mb-1.5">Total Halaman Manual (Opsional)</label>
                 <input id="manual_pages" type="number" name="manual_pages" min="1" value="{{ old('manual_pages') }}" placeholder="Otomatis dari PDF (estimasi 1 hal)" inputmode="numeric"
@@ -80,6 +80,11 @@
             <div>
                 <label for="final_price" class="block font-semibold text-[#141619] mb-1.5">Harga Final (Opsional)</label>
                 <input id="final_price" type="number" name="final_price" min="0" value="{{ old('final_price') }}" placeholder="Otomatis sesuai tarif" inputmode="numeric"
+                       class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono tabular-nums text-[#141619]">
+            </div>
+            <div>
+                <label for="final_cost" class="block font-semibold text-[#141619] mb-1.5">HPP / Modal Manual (Opsional)</label>
+                <input id="final_cost" type="number" name="final_cost" min="0" value="{{ old('final_cost') }}" placeholder="Otomatis dari HPP tarif" inputmode="numeric"
                        class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono tabular-nums text-[#141619]">
             </div>
             <div>
@@ -116,10 +121,13 @@
         <!-- Live Price Preview -->
         <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-[#575B64]">Perkiraan Biaya (Berdasarkan Tarif Aktif)</div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-[#575B64]">Perkiraan Biaya &amp; Laba (Berdasarkan Tarif Aktif)</div>
                 <div id="create-estimate-breakdown" class="text-[11px] text-[#717680] mt-0.5">Hitam Putih A4 &bull; 1 hal &times; 1x</div>
             </div>
-            <div id="create-estimate-total" class="text-lg font-bold font-mono tabular-nums text-[#141619]">Rp 500</div>
+            <div class="text-right font-mono tabular-nums">
+                <div id="create-estimate-total" class="text-lg font-bold text-[#141619]">Rp 500</div>
+                <div id="create-estimate-profit" class="text-[11px] font-semibold text-emerald-700">HPP: Rp 150 &bull; Laba: +Rp 350</div>
+            </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -166,6 +174,7 @@
 @push('scripts')
 @php
     $tariffPriceMap = isset($tariffs) ? $tariffs->mapWithKeys(fn ($t) => [$t->code => (int) $t->price]) : collect();
+    $tariffCostMap = isset($tariffs) ? $tariffs->mapWithKeys(fn ($t) => [$t->code => (int) ($t->cost_price ?? 0)]) : collect();
 @endphp
 <script>
 (() => {
@@ -189,16 +198,19 @@
     });
 
     const tariffMap = @json($tariffPriceMap);
+    const costMap = @json($tariffCostMap);
     const paperEl = document.getElementById('paper_size');
     const colorEl = document.getElementById('color_mode');
     const copiesEl = document.getElementById('copies');
     const bindingEl = document.getElementById('binding_type');
     const pagesEl = document.getElementById('manual_pages');
     const finalEl = document.getElementById('final_price');
+    const finalCostEl = document.getElementById('final_cost');
     const pickupEl = document.getElementById('pickup_method');
     const campusEl = document.getElementById('delivery_campus');
     const deliveryFeeEl = document.getElementById('delivery_fee');
     const totalEl = document.getElementById('create-estimate-total');
+    const profitEl = document.getElementById('create-estimate-profit');
     const breakdownEl = document.getElementById('create-estimate-breakdown');
 
     window.toggleDeliveryFields = function (method) {
@@ -213,12 +225,22 @@
         const pages = Math.max(1, parseInt(pagesEl.value || '1', 10));
         const binding = bindingEl.value;
         const finalOverride = finalEl.value !== '' ? Math.max(0, parseInt(finalEl.value, 10)) : null;
+        const costOverride = finalCostEl && finalCostEl.value !== '' ? Math.max(0, parseInt(finalCostEl.value, 10)) : null;
 
         const perPage = tariffMap[`${color}_${paper}`] ?? (color === 'COLOR' ? 1500 : 500);
+        const perPageCost = costMap[`${color}_${paper}`] ?? 0;
         let calc = pages * copies * perPage;
-        if (binding === 'LAKBAN') calc += (tariffMap['BIND_LAKBAN'] ?? 3000) * copies;
-        else if (binding === 'SPIRAL') calc += (tariffMap['BIND_SPIRAL'] ?? 10000) * copies;
-        else if (binding === 'LAMINATING') calc += (tariffMap['LAMINATING'] ?? 4000) * pages * copies;
+        let costCalc = pages * copies * perPageCost;
+        if (binding === 'LAKBAN') {
+            calc += (tariffMap['BIND_LAKBAN'] ?? 3000) * copies;
+            costCalc += (costMap['BIND_LAKBAN'] ?? 0) * copies;
+        } else if (binding === 'SPIRAL') {
+            calc += (tariffMap['BIND_SPIRAL'] ?? 10000) * copies;
+            costCalc += (costMap['BIND_SPIRAL'] ?? 0) * copies;
+        } else if (binding === 'LAMINATING') {
+            calc += (tariffMap['LAMINATING'] ?? 4000) * pages * copies;
+            costCalc += (costMap['LAMINATING'] ?? 0) * pages * copies;
+        }
 
         let deliveryFee = 0;
         if (pickupEl && pickupEl.value === 'DELIVERY') {
@@ -226,19 +248,27 @@
                 deliveryFee = Math.max(0, parseInt(deliveryFeeEl.value, 10));
             } else if (campusEl) {
                 deliveryFee = tariffMap[`DELIVERY_${campusEl.value}`] ?? 0;
+                costCalc += costMap[`DELIVERY_${campusEl.value}`] ?? 0;
             }
             calc += deliveryFee;
         }
 
         const shown = finalOverride !== null ? finalOverride : calc;
+        const shownCost = costOverride !== null ? costOverride : costCalc;
+        const profit = shown - shownCost;
+
         totalEl.textContent = 'Rp ' + shown.toLocaleString('id-ID');
+        if (profitEl) {
+            profitEl.textContent = `HPP: Rp ${shownCost.toLocaleString('id-ID')} • ${profit >= 0 ? 'Laba: +Rp ' : 'Rugi: -Rp '}${Math.abs(profit).toLocaleString('id-ID')}`;
+            profitEl.className = 'text-[11px] font-semibold ' + (profit >= 0 ? 'text-emerald-700' : 'text-rose-700');
+        }
         breakdownEl.textContent = `${color === 'COLOR' ? 'Warna' : 'Hitam Putih'} ${paper} • ${pages} hal × ${copies}x`
             + (binding !== 'NONE' ? ` • ${binding}` : '')
             + (pickupEl && pickupEl.value === 'DELIVERY' ? ` • Antar (${deliveryFee > 0 ? 'Ongkir Rp ' + deliveryFee.toLocaleString('id-ID') : 'Gratis'})` : '')
             + (finalOverride !== null ? ' (Harga Final Manual)' : '');
     }
 
-    [paperEl, colorEl, copiesEl, bindingEl, pagesEl, finalEl, pickupEl, campusEl, deliveryFeeEl].forEach((el) => {
+    [paperEl, colorEl, copiesEl, bindingEl, pagesEl, finalEl, finalCostEl, pickupEl, campusEl, deliveryFeeEl].forEach((el) => {
         el?.addEventListener('input', updateEstimate);
         el?.addEventListener('change', updateEstimate);
     });

@@ -74,8 +74,12 @@
 
         <div class="bg-white border border-[#E3E1DA] rounded-xl p-3.5">
             <div class="text-[11px] font-semibold text-[#575B64]">Omzet Lunas</div>
-            <div id="metric-today-revenue" class="text-lg sm:text-xl font-bold font-mono tabular-nums text-emerald-700 mt-2 truncate">
+            <div id="metric-today-revenue" class="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#141619] mt-1.5 truncate">
                 Rp {{ number_format($metrics['today_revenue'], 0, ',', '.') }}
+            </div>
+            @php $todayProfit = $metrics['today_profit'] ?? 0; @endphp
+            <div id="metric-today-profit" class="text-[10px] font-mono font-semibold mt-0.5 truncate {{ $todayProfit >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
+                Laba: {{ $todayProfit >= 0 ? '+Rp ' . number_format($todayProfit, 0, ',', '.') : '-Rp ' . number_format(abs($todayProfit), 0, ',', '.') }}
             </div>
         </div>
     </div>
@@ -382,6 +386,12 @@
             document.getElementById('metric-ready').textContent = data.ready;
             document.getElementById('metric-today-orders').textContent = data.today_orders;
             document.getElementById('metric-today-revenue').textContent = 'Rp ' + Number(data.today_revenue).toLocaleString('id-ID');
+            const profitEl = document.getElementById('metric-today-profit');
+            if (profitEl && typeof data.today_profit !== 'undefined') {
+                const p = Number(data.today_profit);
+                profitEl.textContent = 'Laba: ' + (p >= 0 ? '+Rp ' : '-Rp ') + Math.abs(p).toLocaleString('id-ID');
+                profitEl.className = 'text-[10px] font-mono font-semibold mt-0.5 truncate ' + (p >= 0 ? 'text-emerald-700' : 'text-rose-700');
+            }
             const handoffBadge = document.getElementById('nav-handoff-badge');
             if (handoffBadge && typeof data.handoff_count !== 'undefined') {
                 handoffBadge.textContent = data.handoff_count;
@@ -393,6 +403,9 @@
                 badge.classList.remove('border-[#E3E1DA]', 'text-[#575B64]');
                 badge.classList.add('border-amber-300', 'bg-amber-50', 'text-amber-900');
                 badgeText.innerHTML = 'Order baru masuk — <a href="{{ route('admin.dashboard') }}" class="underline font-bold">Muat ulang</a>';
+                if (typeof window.satsetToast === 'function') {
+                    window.satsetToast('Order cetak baru masuk ke antrean. Muat ulang halaman untuk melihat detail.', 'info', 'Order Baru Masuk', 6000);
+                }
             }
             lastSnapshot = data;
         } catch {}

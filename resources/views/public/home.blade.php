@@ -562,6 +562,24 @@
             recalc();
         })();
 
+        function showPublicToast(msg) {
+            let el = document.getElementById('public-toast-pill');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'public-toast-pill';
+                el.className = 'fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#141619] text-white text-xs font-semibold shadow-lg transition-all duration-200 opacity-0 translate-y-2';
+                document.body.appendChild(el);
+            }
+            el.textContent = msg;
+            requestAnimationFrame(() => {
+                el.classList.remove('opacity-0', 'translate-y-2');
+            });
+            clearTimeout(el._t);
+            el._t = setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+            }, 2400);
+        }
+
         async function copyBankInfo(btn) {
             const text = document.getElementById('public-bank-info')?.textContent?.trim();
             if (!text) return;
@@ -569,6 +587,7 @@
                 await navigator.clipboard.writeText(text);
                 const orig = btn.textContent;
                 btn.textContent = 'Tersalin';
+                showPublicToast('Info transfer disalin ke clipboard');
                 setTimeout(() => { btn.textContent = orig; }, 1500);
             } catch {}
         }
@@ -578,6 +597,7 @@
                 await navigator.clipboard.writeText(text);
                 const orig = btn.textContent;
                 btn.textContent = 'Tersalin';
+                showPublicToast('Nomor rekening / tujuan disalin');
                 setTimeout(() => { btn.textContent = orig; }, 1500);
             } catch {}
         }

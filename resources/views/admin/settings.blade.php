@@ -265,14 +265,16 @@
     const qrPlaceholder = document.getElementById('wa-qr-placeholder');
     let lastStateKey = '';
     let isConnected = false;
+    let firstSyncDone = false;
 
-    async function syncWa() {
-        if (document.visibilityState !== 'visible') return;
+    async function syncWa(manualTrigger = false) {
+        if (!manualTrigger && document.visibilityState !== 'visible') return;
         try {
             const res = await fetch('{{ route('admin.settings.whatsapp.status', [], false) }}', { headers: { Accept: 'application/json' } });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
             const stateKey = `${data.connected}|${data.phone}|${data.qrAvailable}|${data.error}`;
+            const wasConnected = isConnected;
             isConnected = Boolean(data.connected);
 
             if (stateKey !== lastStateKey) {
@@ -284,13 +286,31 @@
                     document.getElementById('wa-connected-name').textContent = `Akun: ${data.name || 'Sat Set Print Bot'}`;
                     connBox.classList.remove('hidden');
                     qrBox.classList.add('hidden');
+                    if (firstSyncDone && !wasConnected && typeof window.satsetToast === 'function') {
+                        window.satsetToast(`Perangkat WhatsApp terhubung (+${data.phone}).`, 'success', 'Status WhatsApp');
+                    }
                 } else {
                     pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>${data.qrAvailable ? 'Menunggu Scan QR' : 'Daemon Offline / Terputus'}</span>`;
                     pill.className = 'inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200';
                     connBox.classList.add('hidden');
                     qrBox.classList.remove('hidden');
+                    if (firstSyncDone && wasConnected && typeof window.satsetToast === 'function') {
+                        window.satsetToast('Koneksi perangkat WhatsApp terputus.', 'warning', 'Status WhatsApp');
+                    }
                 }
             }
+
+            if (manualTrigger && typeof window.satsetToast === 'function') {
+                if (data.connected) {
+                    window.satsetToast(`Status aktif & terhubung ke +${data.phone} (${data.name || 'Bot WA'}).`, 'success', 'Status WhatsApp');
+                } else if (data.qrAvailable) {
+                    window.satsetToast('Menunggu scan QR Code dari aplikasi WhatsApp.', 'info', 'Status WhatsApp');
+                } else {
+                    window.satsetToast('Daemon WhatsApp belum terhubung ke akun.', 'warning', 'Status WhatsApp');
+                }
+            }
+
+            firstSyncDone = true;
 
             if (!isConnected) {
                 const qrRes = await fetch('{{ route('admin.settings.whatsapp.qr', [], false) }}', { headers: { Accept: 'application/json' } });
@@ -312,19 +332,34 @@
             pill.className = 'inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200';
             connBox.classList.add('hidden');
             qrBox.classList.remove('hidden');
+            if (manualTrigger && typeof window.satsetToast === 'function') {
+                window.satsetToast('Gagal memeriksa status daemon WhatsApp.', 'error', 'Status WhatsApp');
+            }
         }
     }
 
-    document.getElementById('btn-refresh-wa')?.addEventListener('click', syncWa);
-    document.getElementById('btn-refresh-qr')?.addEventListener('click', syncWa);
+    document.getElementById('btn-refresh-wa')?.addEventListener('click', () => syncWa(true));
+    document.getElementById('btn-refresh-qr')?.addEventListener('click', () => syncWa(true));
     document.getElementById('btn-logout-wa')?.addEventListener('click', async () => {
-        if (!confirm('Putuskan perangkat WhatsApp?')) return;
+        const ok = typeof window.satsetConfirm === 'function'
+            ? await window.satsetConfirm({
+                title: 'Putuskan Perangkat WhatsApp',
+                message: 'Sesi WhatsApp bot akan dikeluarkan dan perlu scan QR ulang untuk aktif kembali.',
+                confirmText: 'Ya, Putuskan',
+                danger: true,
+            })
+            : true;
+        if (!ok) return;
+
         await fetch('{{ route('admin.settings.whatsapp.logout', [], false) }}', {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
         });
+        if (typeof window.satsetToast === 'function') {
+            window.satsetToast('Perangkat WhatsApp berhasil diputuskan.', 'info', 'WhatsApp Terputus');
+        }
         lastStateKey = '';
-        syncWa();
+        syncWa(false);
     });
 
     document.getElementById('btn-test-wa')?.addEventListener('click', async () => {
@@ -332,12 +367,16 @@
         const resultEl = document.getElementById('wa-test-result');
         const phone = phoneInput?.value.trim() || '';
         if (!phone) {
-            resultEl.textContent = 'Isi nomor tujuan tes terlebih dahulu.';
-            resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+            if (resultEl) resultEl.textContent = '';
+            if (typeof window.satsetToast === 'function') {
+                window.satsetToast('Isi nomor WhatsApp tujuan tes terlebih dahulu.', 'warning', 'Tes WhatsApp');
+            }
             return;
         }
-        resultEl.textContent = 'Mengirim...';
-        resultEl.className = 'text-[11px] text-[#575B64]';
+        if (resultEl) {
+            resultEl.textContent = 'Mengirim...';
+            resultEl.className = 'text-[11px] text-[#575B64]';
+        }
         try {
             const res = await fetch('{{ route('admin.settings.whatsapp.test', [], false) }}', {
                 method: 'POST',
@@ -349,16 +388,21 @@
                 body: JSON.stringify({ phone })
             });
             const data = await res.json();
+            if (resultEl) resultEl.textContent = '';
             if (res.ok && data.ok) {
-                resultEl.textContent = 'Pesan tes berhasil dikirim.';
-                resultEl.className = 'text-[11px] text-emerald-700 font-semibold';
+                if (typeof window.satsetToast === 'function') {
+                    window.satsetToast(`Pesan tes WhatsApp berhasil dikirim ke +${phone}.`, 'success', 'Tes WhatsApp Berhasil');
+                }
             } else {
-                resultEl.textContent = data.message || 'Gagal mengirim pesan tes.';
-                resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+                if (typeof window.satsetToast === 'function') {
+                    window.satsetToast(data.message || 'Gagal mengirim pesan tes WhatsApp.', 'error', 'Tes WhatsApp Gagal');
+                }
             }
         } catch {
-            resultEl.textContent = 'Tidak dapat terhubung ke server.';
-            resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+            if (resultEl) resultEl.textContent = '';
+            if (typeof window.satsetToast === 'function') {
+                window.satsetToast('Tidak dapat terhubung ke server.', 'error', 'Tes WhatsApp Gagal');
+            }
         }
     });
 
@@ -366,8 +410,10 @@
         const tokenInput = document.getElementById('telegram_bot_token');
         const chatIdInput = document.getElementById('telegram_chat_id');
         const resultEl = document.getElementById('telegram-test-result');
-        resultEl.textContent = 'Mengirim pesan tes Telegram...';
-        resultEl.className = 'text-[11px] text-[#575B64]';
+        if (resultEl) {
+            resultEl.textContent = 'Mengirim pesan tes Telegram...';
+            resultEl.className = 'text-[11px] text-[#575B64]';
+        }
         try {
             const res = await fetch('{{ route('admin.settings.telegram.test', [], false) }}', {
                 method: 'POST',
@@ -382,21 +428,26 @@
                 })
             });
             const data = await res.json();
+            if (resultEl) resultEl.textContent = '';
             if (res.ok && data.ok) {
-                resultEl.textContent = data.message || 'Pesan tes Telegram berhasil dikirim.';
-                resultEl.className = 'text-[11px] text-emerald-700 font-semibold';
+                if (typeof window.satsetToast === 'function') {
+                    window.satsetToast(data.message || 'Pesan tes Telegram berhasil dikirim.', 'success', 'Tes Telegram Berhasil');
+                }
             } else {
-                resultEl.textContent = data.message || 'Gagal mengirim pesan tes Telegram.';
-                resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+                if (typeof window.satsetToast === 'function') {
+                    window.satsetToast(data.message || 'Gagal mengirim pesan tes Telegram.', 'error', 'Tes Telegram Gagal');
+                }
             }
         } catch {
-            resultEl.textContent = 'Tidak dapat terhubung ke server.';
-            resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+            if (resultEl) resultEl.textContent = '';
+            if (typeof window.satsetToast === 'function') {
+                window.satsetToast('Tidak dapat terhubung ke server.', 'error', 'Tes Telegram Gagal');
+            }
         }
     });
 
-    syncWa();
-    setInterval(() => syncWa(), 8000);
+    syncWa(false);
+    setInterval(() => syncWa(false), 8000);
 })();
 
 async function copySettingValue(text, btn) {
@@ -404,6 +455,9 @@ async function copySettingValue(text, btn) {
         await navigator.clipboard.writeText(text);
         const orig = btn.textContent;
         btn.textContent = 'Tersalin';
+        if (typeof window.satsetToast === 'function') {
+            window.satsetToast('Teks berhasil disalin ke clipboard.', 'success', 'Tersalin', 2600);
+        }
         setTimeout(() => { btn.textContent = orig; }, 1500);
     } catch {}
 }

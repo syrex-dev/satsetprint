@@ -22,9 +22,12 @@ class AdminReportController extends Controller
 
         $orders = (clone $baseQuery)->withCount('files')->latest('id')->get();
 
-        $paidRevenue = $orders
-            ->where('payment_status', PaymentStatus::PAID)
-            ->sum(fn (PrintOrder $order) => $order->effectivePrice());
+        $paidOrders = $orders->where('payment_status', PaymentStatus::PAID);
+
+        $paidRevenue = $paidOrders->sum(fn (PrintOrder $order) => $order->effectivePrice());
+        $paidCost = $paidOrders->sum(fn (PrintOrder $order) => $order->effectiveCost());
+        $paidProfit = $paidRevenue - $paidCost;
+        $paidMarginPercent = $paidRevenue > 0 ? round(($paidProfit / $paidRevenue) * 100, 1) : 0.0;
 
         $unpaidRevenue = $orders
             ->where('payment_status', '!=', PaymentStatus::PAID)
@@ -34,11 +37,19 @@ class AdminReportController extends Controller
         $bwCount = $orders->where('color_mode', 'BW')->count();
         $colorCount = $orders->where('color_mode', 'COLOR')->count();
 
-        $paperBreakdown = $orders->groupBy('paper_size')->map(fn ($group) => [
-            'count' => $group->count(),
-            'pages' => $group->sum('total_pages'),
-            'revenue' => $group->where('payment_status', PaymentStatus::PAID)->sum(fn (PrintOrder $o) => $o->effectivePrice()),
-        ]);
+        $paperBreakdown = $orders->groupBy('paper_size')->map(function ($group) {
+            $paidGroup = $group->where('payment_status', PaymentStatus::PAID);
+            $rev = $paidGroup->sum(fn (PrintOrder $o) => $o->effectivePrice());
+            $cost = $paidGroup->sum(fn (PrintOrder $o) => $o->effectiveCost());
+
+            return [
+                'count' => $group->count(),
+                'pages' => $group->sum('total_pages'),
+                'revenue' => $rev,
+                'cost' => $cost,
+                'profit' => $rev - $cost,
+            ];
+        });
 
         return view('admin.reports', [
             'period' => $period,
@@ -47,6 +58,9 @@ class AdminReportController extends Controller
             'orders' => $orders->take(50),
             'totalOrders' => $orders->count(),
             'paidRevenue' => $paidRevenue,
+            'paidCost' => $paidCost,
+            'paidProfit' => $paidProfit,
+            'paidMarginPercent' => $paidMarginPercent,
             'unpaidRevenue' => $unpaidRevenue,
             'totalPages' => $totalPages,
             'bwCount' => $bwCount,
@@ -88,6 +102,8 @@ class AdminReportController extends Controller
                 'Tujuan Kampus',
                 'Ongkir (Rp)',
                 'Total (Rp)',
+                'HPP / Modal (Rp)',
+                'Laba / Rugi (Rp)',
                 'Status Bayar',
                 'Status Order',
             ]);
@@ -107,6 +123,8 @@ class AdminReportController extends Controller
                     $this->escapeCsvCell($order->campusShortLabel()),
                     $order->delivery_fee,
                     $order->effectivePrice(),
+                    $order->effectiveCost(),
+                    $order->profit(),
                     $this->escapeCsvCell($order->payment_status->label()),
                     $this->escapeCsvCell($order->status->label()),
                 ]);

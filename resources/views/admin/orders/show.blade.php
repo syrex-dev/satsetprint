@@ -136,7 +136,11 @@
 
                 @if ($order->status->value !== 'CANCELLED' && $order->status->value !== 'COMPLETED')
                     <div class="pt-2 border-t border-[#F0EFE9] flex justify-end">
-                        <form action="{{ route('admin.orders.status', $order) }}" method="POST" class="status-step-form" onsubmit="return confirm('Batalkan order ini?')">
+                        <form action="{{ route('admin.orders.status', $order) }}" method="POST" class="status-step-form"
+                              data-confirm="Batalkan order #{{ $order->order_code }} ini?"
+                              data-confirm-title="Batalkan Order"
+                              data-confirm-ok="Ya, Batalkan"
+                              data-confirm-danger="1">
                             @csrf
                             <input type="hidden" name="status" value="CANCELLED">
                             <input type="hidden" name="notify_wa" value="1" class="notify-wa-hidden">
@@ -212,7 +216,10 @@
                                     <span>Download</span>
                                 </a>
                                 <form action="{{ route('admin.orders.files.destroy', [$order, $file]) }}" method="POST"
-                                      onsubmit="return confirm('Hapus file {{ $file->original_name }} dari order ini?')">
+                                      data-confirm="Hapus file &quot;{{ $file->original_name }}&quot; dari order ini?"
+                                      data-confirm-title="Hapus Dokumen"
+                                      data-confirm-ok="Ya, Hapus"
+                                      data-confirm-danger="1">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" aria-label="Hapus file {{ $file->original_name }}"
@@ -351,12 +358,39 @@
                     </div>
                 </div>
 
+                @php $orderProfit = $order->profit(); @endphp
+                <div class="p-3 rounded-xl border {{ $orderProfit >= 0 ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/50 border-rose-200' }} grid grid-cols-2 gap-2 text-[11px]">
+                    <div>
+                        <span class="text-[#575B64] block">Total HPP (Modal)</span>
+                        <span class="font-mono font-bold text-[#141619]">Rp {{ number_format($order->effectiveCost(), 0, ',', '.') }}</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[#575B64] block">{{ $orderProfit >= 0 ? 'Perkiraan Laba' : 'Perkiraan Rugi' }}</span>
+                        <span class="font-mono font-bold {{ $orderProfit >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
+                            {{ $orderProfit >= 0 ? '+Rp ' . number_format($orderProfit, 0, ',', '.') : '-Rp ' . number_format(abs($orderProfit), 0, ',', '.') }}
+                            @if ($order->effectivePrice() > 0)
+                                ({{ $order->profitMarginPercent() }}%)
+                            @endif
+                        </span>
+                    </div>
+                </div>
+
                 <div>
                     <label for="final_price" class="block text-[#141619] font-semibold mb-1">Harga Final (Opsional)</label>
                     <p class="text-[11px] text-[#717680] mb-1.5">Kosongkan untuk memakai estimasi otomatis: <span class="font-mono font-semibold text-[#141619]">Rp {{ number_format($order->estimated_price, 0, ',', '.') }}</span></p>
                     <div class="relative">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[#717680]">Rp</span>
                         <input id="final_price" type="number" name="final_price" min="0" value="{{ $order->final_price }}" inputmode="numeric"
+                               class="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#141619]">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="final_cost" class="block text-[#141619] font-semibold mb-1">HPP / Modal Final (Opsional)</label>
+                    <p class="text-[11px] text-[#717680] mb-1.5">Kosongkan untuk memakai HPP tarif otomatis: <span class="font-mono font-semibold text-[#141619]">Rp {{ number_format($order->cost_total, 0, ',', '.') }}</span></p>
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[#717680]">Rp</span>
+                        <input id="final_cost" type="number" name="final_cost" min="0" value="{{ $order->final_cost }}" inputmode="numeric"
                                class="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#141619]">
                     </div>
                 </div>
@@ -378,7 +412,11 @@
                 </button>
             </form>
 
-            <form action="{{ route('admin.orders.destroy', $order) }}" method="POST" onsubmit="return confirm('Hapus order ini beserta semua file dokumennya secara permanen?')">
+            <form action="{{ route('admin.orders.destroy', $order) }}" method="POST"
+                  data-confirm="Hapus order #{{ $order->order_code }} beserta semua file dokumennya secara permanen?"
+                  data-confirm-title="Hapus Order Permanen"
+                  data-confirm-ok="Hapus Permanen"
+                  data-confirm-danger="1">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="w-full min-h-[40px] py-2 px-4 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-[#E3E1DA] hover:border-rose-200 text-xs font-semibold cursor-pointer transition">
@@ -428,6 +466,9 @@ async function copyText(text, btn) {
         await navigator.clipboard.writeText(text);
         const orig = btn.textContent;
         btn.textContent = 'Tersalin';
+        if (typeof window.satsetToast === 'function') {
+            window.satsetToast('Berhasil disalin ke clipboard.', 'success', 'Tersalin', 2600);
+        }
         setTimeout(() => { btn.textContent = orig; }, 1500);
     } catch {}
 }

@@ -23,6 +23,7 @@ class AdminTariffController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'price' => ['required', 'integer', 'min:0'],
+            'cost_price' => ['nullable', 'integer', 'min:0'],
             'unit_label' => ['required', 'string', 'max:30'],
             'is_active' => ['nullable', 'boolean'],
         ]);
@@ -30,6 +31,7 @@ class AdminTariffController extends Controller
         $tariff->update([
             'name' => $validated['name'],
             'price' => $validated['price'],
+            'cost_price' => (int) ($validated['cost_price'] ?? 0),
             'unit_label' => $validated['unit_label'],
             'is_active' => $request->boolean('is_active'),
         ]);
@@ -43,6 +45,7 @@ class AdminTariffController extends Controller
             'tariffs' => ['required', 'array'],
             'tariffs.*.name' => ['required', 'string', 'max:100'],
             'tariffs.*.price' => ['required', 'integer', 'min:0'],
+            'tariffs.*.cost_price' => ['nullable', 'integer', 'min:0'],
             'tariffs.*.unit_label' => ['required', 'string', 'max:30'],
             'tariffs.*.is_active' => ['nullable', 'boolean'],
         ]);
@@ -61,6 +64,7 @@ class AdminTariffController extends Controller
                 $tariff->fill([
                     'name' => $row['name'],
                     'price' => (int) $row['price'],
+                    'cost_price' => (int) ($row['cost_price'] ?? 0),
                     'unit_label' => $row['unit_label'],
                     'is_active' => ! empty($row['is_active']),
                 ]);
@@ -89,6 +93,7 @@ class AdminTariffController extends Controller
             'color_mode' => ['nullable', 'string', 'max:20'],
             'unit_label' => ['required', 'string', 'max:30'],
             'price' => ['required', 'integer', 'min:0'],
+            'cost_price' => ['nullable', 'integer', 'min:0'],
         ]);
 
         PrintTariff::create([
@@ -99,6 +104,7 @@ class AdminTariffController extends Controller
             'color_mode' => $validated['color_mode'] ?: 'ANY',
             'unit_label' => $validated['unit_label'],
             'price' => $validated['price'],
+            'cost_price' => (int) ($validated['cost_price'] ?? 0),
             'is_active' => true,
             'sort_order' => 50,
         ]);

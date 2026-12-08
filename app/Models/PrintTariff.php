@@ -14,6 +14,7 @@ class PrintTariff extends Model
         'color_mode',
         'unit_label',
         'price',
+        'cost_price',
         'is_active',
         'sort_order',
     ];
@@ -22,8 +23,14 @@ class PrintTariff extends Model
     {
         return [
             'price' => 'integer',
+            'cost_price' => 'integer',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
+    }
+
+    public function profitPerUnit(): int
+    {
+        return (int) $this->price - (int) $this->cost_price;
     }
 }

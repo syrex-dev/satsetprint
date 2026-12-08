@@ -568,4 +568,60 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($admin)->getJson('/admin/settings/whatsapp/status')->assertStatus(200);
         Http::assertSent(fn ($req) => $req->hasHeader('X-Daemon-Secret', 'rahasia-daemon-123'));
     }
+
+    public function test_hpp_cost_and_profit_loss_reporting_and_in_app_popups(): void
+    {
+        $admin = User::factory()->create();
+        $bwTariff = PrintTariff::where('code', 'BW_A4')->firstOrFail();
+
+        // Update HPP via bulk tariffs endpoint
+        $this->actingAs($admin)->patch('/admin/tariffs', [
+            'tariffs' => [
+                $bwTariff->id => [
+                    'name' => $bwTariff->name,
+                    'price' => 500,
+                    'cost_price' => 200,
+                    'unit_label' => 'lembar',
+                    'is_active' => 1,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $this->assertSame(200, $bwTariff->fresh()->cost_price);
+
+        // Manual order with 10 pages BW A4 -> Revenue 5.000, HPP 2.000, Laba +3.000
+        $this->actingAs($admin)->post('/admin/orders', [
+            'customer_name' => 'Siti Laba',
+            'paper_size' => 'A4',
+            'color_mode' => 'BW',
+            'copies' => 1,
+            'binding_type' => 'NONE',
+            'pickup_method' => 'PICKUP',
+            'status' => 'QUEUED',
+            'payment_status' => 'PAID',
+            'manual_pages' => 10,
+        ])->assertRedirect();
+
+        $order = PrintOrder::where('customer_name', 'Siti Laba')->firstOrFail();
+        $this->assertSame(5000, $order->effectivePrice());
+        $this->assertSame(2000, $order->effectiveCost());
+        $this->assertSame(3000, $order->profit());
+
+        // Reports page shows Omzet, Total HPP, Laba Bersih & layout includes global in-app modal/toast
+        $this->actingAs($admin)->get('/admin/reports?period=today')
+            ->assertStatus(200)
+            ->assertSee('Total HPP (Modal)')
+            ->assertSee('Laba Bersih')
+            ->assertSee('5.000')
+            ->assertSee('2.000')
+            ->assertSee('+Rp 3.000')
+            ->assertSee('id="satset-toast-container"', false)
+            ->assertSee('id="satset-confirm-modal"', false);
+
+        // CSV includes HPP & Laba/Rugi columns
+        $csv = $this->actingAs($admin)->get('/admin/reports/export?period=today')->streamedContent();
+        $this->assertStringContainsString('HPP / Modal (Rp)', $csv);
+        $this->assertStringContainsString('Laba / Rugi (Rp)', $csv);
+        $this->assertStringContainsString('3000', $csv);
+    }
 }

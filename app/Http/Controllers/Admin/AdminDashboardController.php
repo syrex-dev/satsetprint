@@ -103,6 +103,7 @@ class AdminDashboardController extends Controller
             'payment_status' => ['required', 'string', 'in:UNPAID,PAID'],
             'manual_pages' => ['nullable', 'integer', 'min:1', 'max:5000'],
             'final_price' => ['nullable', 'integer', 'min:0'],
+            'final_cost' => ['nullable', 'integer', 'min:0'],
             'admin_note' => ['nullable', 'string', 'max:1000'],
             'notify_wa' => ['nullable', 'boolean'],
             'files' => ['nullable', 'array', 'max:10'],
@@ -130,6 +131,8 @@ class AdminDashboardController extends Controller
             'delivery_address' => $validated['pickup_method'] === 'DELIVERY' ? ($validated['delivery_address'] ?? null) : null,
             'total_pages' => 0,
             'estimated_price' => 0,
+            'cost_total' => 0,
+            'final_cost' => $validated['final_cost'] ?? null,
             'final_price' => $validated['final_price'] ?? null,
             'payment_status' => PaymentStatus::from($validated['payment_status']),
             'status' => $statusEnum,
@@ -299,6 +302,7 @@ class AdminDashboardController extends Controller
             'delivery_address' => ['nullable', 'string', 'max:500'],
             'total_pages' => ['nullable', 'integer', 'min:1', 'max:5000'],
             'final_price' => ['nullable', 'integer', 'min:0'],
+            'final_cost' => ['nullable', 'integer', 'min:0'],
             'admin_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -313,6 +317,7 @@ class AdminDashboardController extends Controller
             'delivery_campus' => $pickupMethod === 'DELIVERY' ? ($validated['delivery_campus'] ?? $order->delivery_campus ?? 'POLTEKMI') : null,
             'delivery_address' => $pickupMethod === 'DELIVERY' ? ($validated['delivery_address'] ?? null) : null,
             'final_price' => $validated['final_price'] ?? null,
+            'final_cost' => $validated['final_cost'] ?? null,
             'admin_note' => $validated['admin_note'] ?? null,
         ]);
 
@@ -425,6 +430,11 @@ class AdminDashboardController extends Controller
             ->selectRaw('COALESCE(SUM(COALESCE(final_price, estimated_price)), 0) as total')
             ->value('total');
 
+        $todayCost = (int) PrintOrder::whereDate('created_at', today())
+            ->where('payment_status', PaymentStatus::PAID->value)
+            ->selectRaw('COALESCE(SUM(COALESCE(final_cost, cost_total)), 0) as total')
+            ->value('total');
+
         return [
             'pending' => PrintOrder::where('status', OrderStatus::PENDING_CONFIRMATION->value)->count(),
             'queued' => PrintOrder::where('status', OrderStatus::QUEUED->value)->count(),
@@ -440,6 +450,8 @@ class AdminDashboardController extends Controller
                 ->where('status', '!=', OrderStatus::DRAFT->value)
                 ->count(),
             'today_revenue' => $todayRevenue,
+            'today_cost' => $todayCost,
+            'today_profit' => $todayRevenue - $todayCost,
             'handoff_count' => WaChatSession::activeHandoff()->count(),
         ];
     }

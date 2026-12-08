@@ -8,9 +8,9 @@ use App\Models\PrintTariff;
 class PriceCalculatorService
 {
     /**
-     * Recalculate total pages, delivery fee, and estimated price for a PrintOrder from active tariffs.
+     * Recalculate total pages, delivery fee, estimated price, and HPP cost_total for a PrintOrder from active tariffs.
      *
-     * @return array{total_pages: int, per_page_price: int, finishing_price: int, delivery_fee: int, estimated_price: int}
+     * @return array{total_pages: int, per_page_price: int, per_page_cost: int, finishing_price: int, finishing_cost: int, delivery_fee: int, estimated_price: int, cost_total: int}
      */
     public function recalculate(
         PrintOrder $order,
@@ -38,9 +38,12 @@ class PriceCalculatorService
         }
 
         $perPagePrice = $printTariff ? (int) $printTariff->price : ($colorMode === 'COLOR' ? 1500 : 500);
+        $perPageCost = $printTariff ? (int) $printTariff->cost_price : 0;
         $printSubtotal = max(1, $totalPages) * $copies * $perPagePrice;
+        $printCostSubtotal = max(1, $totalPages) * $copies * $perPageCost;
 
         $finishingSubtotal = 0;
+        $finishingCostSubtotal = 0;
         $bindingType = strtoupper($order->binding_type ?: 'NONE');
 
         if ($bindingType !== 'NONE') {
@@ -57,11 +60,15 @@ class PriceCalculatorService
                     $finishingSubtotal = $bindingType === 'LAMINATING'
                         ? $finishingTariff->price * max(1, $totalPages) * $copies
                         : $finishingTariff->price * $copies;
+                    $finishingCostSubtotal = $bindingType === 'LAMINATING'
+                        ? $finishingTariff->cost_price * max(1, $totalPages) * $copies
+                        : $finishingTariff->cost_price * $copies;
                 }
             }
         }
 
         $deliveryFee = 0;
+        $deliveryCost = 0;
         if (strtoupper((string) $order->pickup_method) === 'DELIVERY') {
             if ($overrideDeliveryFee !== null) {
                 $deliveryFee = max(0, $overrideDeliveryFee);
@@ -70,25 +77,31 @@ class PriceCalculatorService
                     ->where('is_active', true)
                     ->first();
                 $deliveryFee = $deliveryTariff ? (int) $deliveryTariff->price : 0;
+                $deliveryCost = $deliveryTariff ? (int) $deliveryTariff->cost_price : 0;
             } else {
                 $deliveryFee = max(0, (int) ($order->delivery_fee ?? 0));
             }
         }
 
         $estimatedPrice = $totalPages > 0 ? ($printSubtotal + $finishingSubtotal + $deliveryFee) : 0;
+        $costTotal = $totalPages > 0 ? ($printCostSubtotal + $finishingCostSubtotal + $deliveryCost) : 0;
 
         $order->update([
             'total_pages' => $totalPages,
             'delivery_fee' => $deliveryFee,
             'estimated_price' => $estimatedPrice,
+            'cost_total' => $costTotal,
         ]);
 
         return [
             'total_pages' => $totalPages,
             'per_page_price' => $perPagePrice,
+            'per_page_cost' => $perPageCost,
             'finishing_price' => $finishingSubtotal,
+            'finishing_cost' => $finishingCostSubtotal,
             'delivery_fee' => $deliveryFee,
             'estimated_price' => $estimatedPrice,
+            'cost_total' => $costTotal,
         ];
     }
 }

@@ -23,6 +23,8 @@ class PrintOrder extends Model
         'delivery_address',
         'total_pages',
         'estimated_price',
+        'cost_total',
+        'final_cost',
         'final_price',
         'payment_status',
         'payment_proof_path',
@@ -42,6 +44,8 @@ class PrintOrder extends Model
             'total_pages' => 'integer',
             'delivery_fee' => 'integer',
             'estimated_price' => 'integer',
+            'cost_total' => 'integer',
+            'final_cost' => 'integer',
             'final_price' => 'integer',
             'status' => OrderStatus::class,
             'payment_status' => PaymentStatus::class,
@@ -65,6 +69,26 @@ class PrintOrder extends Model
     public function effectivePrice(): int
     {
         return (int) ($this->final_price ?? $this->estimated_price ?? 0);
+    }
+
+    public function effectiveCost(): int
+    {
+        return (int) ($this->final_cost ?? $this->cost_total ?? 0);
+    }
+
+    public function profit(): int
+    {
+        return $this->effectivePrice() - $this->effectiveCost();
+    }
+
+    public function profitMarginPercent(): float
+    {
+        $revenue = $this->effectivePrice();
+        if ($revenue <= 0) {
+            return 0.0;
+        }
+
+        return round(($this->profit() / $revenue) * 100, 1);
     }
 
     public function colorLabel(): string

@@ -73,10 +73,15 @@
                     </select>
                 </div>
             </div>
-            <div class="grid grid-cols-2 gap-2 sm:col-span-2 lg:col-span-2">
+            <div class="grid grid-cols-3 gap-2 sm:col-span-2 lg:col-span-2">
                 <div>
-                    <label for="new-price" class="block font-semibold text-[#141619] mb-1">Harga (Rp)</label>
+                    <label for="new-price" class="block font-semibold text-[#141619] mb-1">Harga Jual (Rp)</label>
                     <input id="new-price" type="number" name="price" min="0" required placeholder="2500" inputmode="numeric"
+                           class="w-full min-h-[40px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono tabular-nums text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+                </div>
+                <div>
+                    <label for="new-cost-price" class="block font-semibold text-[#141619] mb-1">HPP / Modal (Rp)</label>
+                    <input id="new-cost-price" type="number" name="cost_price" min="0" value="0" placeholder="1000" inputmode="numeric"
                            class="w-full min-h-[40px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono tabular-nums text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
                 </div>
                 <div>
@@ -100,18 +105,21 @@
         @method('PATCH')
 
         <!-- Desktop Header -->
-        <div class="hidden md:grid md:grid-cols-[165px_minmax(220px,1fr)_120px_100px_92px] gap-3 px-4 py-3 border-b border-[#E3E1DA] bg-[#F8F7F3] text-[#575B64] uppercase tracking-wider text-[10px] font-semibold">
+        <div class="hidden md:grid md:grid-cols-[155px_minmax(180px,1fr)_110px_110px_96px_92px_88px] gap-2.5 px-4 py-3 border-b border-[#E3E1DA] bg-[#F8F7F3] text-[#575B64] uppercase tracking-wider text-[10px] font-semibold">
             <div>Kode</div>
             <div>Nama Layanan</div>
-            <div>Harga (Rp)</div>
+            <div>Harga Jual</div>
+            <div>HPP / Modal</div>
+            <div>Laba / Satuan</div>
             <div>Satuan</div>
             <div class="text-right">Aktif / Hapus</div>
         </div>
 
         <div class="divide-y divide-[#EFECE5]">
             @foreach ($tariffs as $tariff)
+                @php $unitProfit = $tariff->profitPerUnit(); @endphp
                 <div data-tariff-row="{{ $tariff->id }}" class="tariff-row p-4 md:px-4 md:py-3 hover:bg-[#FAF9F5] transition">
-                    <div class="grid grid-cols-1 md:grid-cols-[165px_minmax(220px,1fr)_120px_100px_92px] gap-3 md:items-center text-xs">
+                    <div class="grid grid-cols-1 md:grid-cols-[155px_minmax(180px,1fr)_110px_110px_96px_92px_88px] gap-2.5 md:items-center text-xs">
                         <!-- Code + Mobile Active Switch -->
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex flex-col gap-1 min-w-0">
@@ -139,20 +147,34 @@
                                    class="tariff-track w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
                         </div>
 
-                        <!-- Price & Unit -->
-                        <div class="grid grid-cols-2 gap-2.5 md:contents">
+                        <!-- Price, HPP, Profit & Unit -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 md:contents">
                             <div>
-                                <label class="md:hidden block text-[11px] font-semibold text-[#575B64] mb-1">Harga (Rp)</label>
+                                <label class="md:hidden block text-[11px] font-semibold text-[#575B64] mb-1">Harga Jual (Rp)</label>
                                 <div class="relative">
                                     <span class="md:hidden absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[11px] text-[#717680]">Rp</span>
                                     <input type="number" name="tariffs[{{ $tariff->id }}][price]" min="0" value="{{ $tariff->price }}" required inputmode="numeric"
-                                           class="tariff-track w-full min-h-[38px] pl-8 md:pl-3 pr-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#141619]">
+                                           class="tariff-track tariff-price-input w-full min-h-[38px] pl-8 md:pl-2.5 pr-2 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#141619]">
                                 </div>
+                            </div>
+                            <div>
+                                <label class="md:hidden block text-[11px] font-semibold text-[#575B64] mb-1">HPP / Modal (Rp)</label>
+                                <div class="relative">
+                                    <span class="md:hidden absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[11px] text-[#717680]">Rp</span>
+                                    <input type="number" name="tariffs[{{ $tariff->id }}][cost_price]" min="0" value="{{ $tariff->cost_price ?? 0 }}" inputmode="numeric"
+                                           class="tariff-track tariff-cost-input w-full min-h-[38px] pl-8 md:pl-2.5 pr-2 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] font-mono tabular-nums focus:bg-white focus:outline-none focus:border-[#141619]">
+                                </div>
+                            </div>
+                            <div class="flex flex-col justify-center">
+                                <span class="md:hidden block text-[11px] font-semibold text-[#575B64] mb-1">Laba / Satuan</span>
+                                <span class="tariff-profit-badge inline-flex items-center w-fit px-2 py-1 rounded-md border font-mono text-[11px] font-bold tabular-nums {{ $unitProfit >= 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200' }}">
+                                    {{ $unitProfit >= 0 ? '+Rp ' . number_format($unitProfit, 0, ',', '.') : '-Rp ' . number_format(abs($unitProfit), 0, ',', '.') }}
+                                </span>
                             </div>
                             <div>
                                 <label class="md:hidden block text-[11px] font-semibold text-[#575B64] mb-1">Satuan</label>
                                 <input type="text" name="tariffs[{{ $tariff->id }}][unit_label]" value="{{ $tariff->unit_label }}" required
-                                       class="tariff-track w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+                                       class="tariff-track w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
                             </div>
                         </div>
 
@@ -163,7 +185,10 @@
                                        class="tariff-track w-4 h-4 rounded border-[#DBD8CE] text-[#141619] focus:ring-[#141619] cursor-pointer">
                             </label>
                             <button type="submit" form="delete-tariff-{{ $tariff->id }}"
-                                    onclick="return confirm('Hapus tarif {{ $tariff->code }}?')"
+                                    data-confirm="Hapus tarif {{ $tariff->code }} ({{ $tariff->name }})?"
+                                    data-confirm-title="Hapus Tarif"
+                                    data-confirm-ok="Ya, Hapus"
+                                    data-confirm-danger="1"
                                     title="Hapus tarif"
                                     aria-label="Hapus tarif {{ $tariff->name }}"
                                     class="w-full md:w-auto min-h-[38px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-[#DBD8CE] hover:border-rose-200 text-[#717680] hover:text-rose-700 cursor-pointer transition">
@@ -234,6 +259,16 @@
             if (!row) return;
             row.classList.add('bg-amber-50/60');
             dirtyRows.add(row.dataset.tariffRow);
+
+            const priceEl = row.querySelector('.tariff-price-input');
+            const costEl = row.querySelector('.tariff-cost-input');
+            const profitBadge = row.querySelector('.tariff-profit-badge');
+            if (priceEl && costEl && profitBadge) {
+                const diff = (parseInt(priceEl.value || '0', 10) || 0) - (parseInt(costEl.value || '0', 10) || 0);
+                profitBadge.textContent = (diff >= 0 ? '+Rp ' : '-Rp ') + Math.abs(diff).toLocaleString('id-ID');
+                profitBadge.className = 'tariff-profit-badge inline-flex items-center w-fit px-2 py-1 rounded-md border font-mono text-[11px] font-bold tabular-nums '
+                    + (diff >= 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200');
+            }
             refreshDirtyUI();
         };
         input.addEventListener('input', markDirty);

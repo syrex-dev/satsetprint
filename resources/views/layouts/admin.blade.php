@@ -170,52 +170,18 @@
 
         <!-- Main Workspace -->
         <main class="flex-1 min-w-0 px-4 py-4 sm:px-6 lg:px-8 lg:py-7 pb-24 lg:pb-10 max-w-6xl w-full mx-auto space-y-5">
-            @if (session('success'))
-                <div role="status" class="flash-alert flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium">
-                    <div class="flex items-start gap-2.5">
-                        <svg class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                            <polyline points="22 4 12 14.01 9 11.01"/>
-                        </svg>
-                        <span>{{ session('success') }}</span>
-                    </div>
-                    <button type="button" onclick="this.closest('.flash-alert').remove()" class="text-emerald-700 hover:text-emerald-950 p-0.5 cursor-pointer" aria-label="Tutup notifikasi">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
-                </div>
-            @endif
-
-            @if (session('error'))
-                <div role="alert" class="flash-alert flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-medium">
-                    <div class="flex items-start gap-2.5">
-                        <svg class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10"/>
-                            <line x1="12" y1="8" x2="12" y2="12"/>
-                            <line x1="12" y1="16" x2="12.01" y2="16"/>
-                        </svg>
-                        <span>{{ session('error') }}</span>
-                    </div>
-                    <button type="button" onclick="this.closest('.flash-alert').remove()" class="text-rose-700 hover:text-rose-950 p-0.5 cursor-pointer" aria-label="Tutup peringatan">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
-                </div>
-            @endif
-
-            @if ($errors->any())
-                <div role="alert" class="flash-alert flex items-start justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-medium">
-                    <div class="flex items-start gap-2.5">
-                        <svg class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10"/>
-                            <line x1="12" y1="8" x2="12" y2="12"/>
-                            <line x1="12" y1="16" x2="12.01" y2="16"/>
-                        </svg>
-                        <span>{{ $errors->first() }}</span>
-                    </div>
-                    <button type="button" onclick="this.closest('.flash-alert').remove()" class="text-rose-700 hover:text-rose-950 p-0.5 cursor-pointer" aria-label="Tutup pesan galat">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
-                </div>
-            @endif
+            <!-- Screen-reader & Flash Queue (rendered as floating pop-up toast notifications) -->
+            <div id="flash-toast-queue" class="sr-only" aria-live="polite">
+                @if (session('success'))
+                    <div data-toast-type="success" data-toast-title="Berhasil" data-toast-msg="{{ session('success') }}">{{ session('success') }}</div>
+                @endif
+                @if (session('error'))
+                    <div data-toast-type="error" data-toast-title="Gagal" data-toast-msg="{{ session('error') }}">{{ session('error') }}</div>
+                @endif
+                @if ($errors->any())
+                    <div data-toast-type="error" data-toast-title="Periksa Input" data-toast-msg="{{ $errors->first() }}">{{ $errors->first() }}</div>
+                @endif
+            </div>
 
             @yield('content')
         </main>
@@ -297,8 +263,289 @@
         </nav>
     </div>
 
+    <!-- Global In-App Floating Pop-up Toast Container -->
+    <div id="satset-toast-container"
+         class="fixed top-4 right-4 z-[80] w-[calc(100vw-2rem)] max-w-sm space-y-2.5 pointer-events-none"
+         aria-live="polite"
+         aria-atomic="false"></div>
+
+    <!-- Global In-App Confirmation Modal -->
+    <div id="satset-confirm-modal"
+         class="fixed inset-0 z-[90] hidden bg-[#141619]/50 backdrop-blur-[2px] p-4 flex items-center justify-center opacity-0 transition-opacity duration-150"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="satset-confirm-title">
+        <div id="satset-confirm-card"
+             class="w-full max-w-sm bg-white border border-[#E3E1DA] rounded-2xl shadow-[0_24px_48px_-16px_rgba(20,22,25,0.28)] p-5 space-y-4 transform scale-95 transition-transform duration-150">
+            <div class="flex items-start gap-3">
+                <div id="satset-confirm-icon-wrap"
+                     class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                        <line x1="12" y1="9" x2="12" y2="13"/>
+                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+                    </svg>
+                </div>
+                <div class="min-w-0 flex-1 space-y-1">
+                    <h3 id="satset-confirm-title" class="text-sm font-bold text-[#141619]">Konfirmasi Tindakan</h3>
+                    <p id="satset-confirm-message" class="text-xs text-[#4B5058] leading-relaxed"></p>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button id="satset-confirm-cancel" type="button"
+                        class="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] text-xs font-semibold text-[#141619] cursor-pointer transition">
+                    Batal
+                </button>
+                <button id="satset-confirm-ok" type="button"
+                        class="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#141619] hover:bg-[#272A30] text-white text-xs font-semibold cursor-pointer transition">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         (() => {
+            const toastContainer = document.getElementById('satset-toast-container');
+
+            const toastPalette = {
+                success: {
+                    border: 'border-emerald-200',
+                    badgeBg: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+                    bar: 'bg-emerald-500',
+                    title: 'Berhasil',
+                    icon: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>'
+                },
+                error: {
+                    border: 'border-rose-200',
+                    badgeBg: 'bg-rose-50 text-rose-600 border-rose-200',
+                    bar: 'bg-rose-500',
+                    title: 'Gagal',
+                    icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>'
+                },
+                warning: {
+                    border: 'border-amber-200',
+                    badgeBg: 'bg-amber-50 text-amber-600 border-amber-200',
+                    bar: 'bg-amber-500',
+                    title: 'Perhatian',
+                    icon: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'
+                },
+                info: {
+                    border: 'border-sky-200',
+                    badgeBg: 'bg-sky-50 text-sky-600 border-sky-200',
+                    bar: 'bg-sky-500',
+                    title: 'Informasi',
+                    icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'
+                }
+            };
+
+            window.satsetToast = function (message, type = 'success', customTitle = null, durationMs = 4500) {
+                if (!toastContainer || !message) return;
+                const theme = toastPalette[type] || toastPalette.info;
+                const toast = document.createElement('div');
+                toast.className = `pointer-events-auto relative overflow-hidden bg-white border ${theme.border} rounded-2xl shadow-[0_18px_36px_-14px_rgba(20,22,25,0.22)] p-3.5 pr-9 transform translate-y-2 opacity-0 transition-all duration-200`;
+                toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+                const wrap = document.createElement('div');
+                wrap.className = 'flex items-start gap-2.5';
+
+                const iconBox = document.createElement('span');
+                iconBox.className = `w-7 h-7 rounded-lg border ${theme.badgeBg} flex items-center justify-center shrink-0 mt-0.5`;
+                iconBox.innerHTML = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${theme.icon}</svg>`;
+
+                const body = document.createElement('div');
+                body.className = 'min-w-0 flex-1';
+
+                const titleEl = document.createElement('div');
+                titleEl.className = 'text-xs font-bold text-[#141619]';
+                titleEl.textContent = customTitle || theme.title;
+
+                const msgEl = document.createElement('div');
+                msgEl.className = 'text-xs text-[#4B5058] mt-0.5 leading-snug break-words';
+                msgEl.textContent = message;
+
+                body.appendChild(titleEl);
+                body.appendChild(msgEl);
+                wrap.appendChild(iconBox);
+                wrap.appendChild(body);
+                toast.appendChild(wrap);
+
+                const closeBtn = document.createElement('button');
+                closeBtn.type = 'button';
+                closeBtn.setAttribute('aria-label', 'Tutup notifikasi');
+                closeBtn.className = 'absolute top-2.5 right-2.5 p-1 rounded-lg text-[#717680] hover:text-[#141619] hover:bg-[#F8F7F3] cursor-pointer transition';
+                closeBtn.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+                toast.appendChild(closeBtn);
+
+                const bar = document.createElement('div');
+                bar.className = `absolute bottom-0 left-0 h-0.5 ${theme.bar} transition-all ease-linear`;
+                bar.style.width = '100%';
+                toast.appendChild(bar);
+
+                toastContainer.appendChild(toast);
+
+                let timer = null;
+                let removed = false;
+                const dismiss = () => {
+                    if (removed) return;
+                    removed = true;
+                    clearTimeout(timer);
+                    toast.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => toast.remove(), 200);
+                };
+
+                closeBtn.addEventListener('click', dismiss);
+                toast.addEventListener('mouseenter', () => {
+                    clearTimeout(timer);
+                    bar.style.transitionDuration = '0ms';
+                });
+                toast.addEventListener('mouseleave', () => {
+                    if (durationMs > 0) {
+                        bar.style.transitionDuration = '2200ms';
+                        bar.style.width = '0%';
+                        timer = setTimeout(dismiss, 2200);
+                    }
+                });
+
+                requestAnimationFrame(() => {
+                    toast.classList.remove('translate-y-2', 'opacity-0');
+                    if (durationMs > 0) {
+                        requestAnimationFrame(() => {
+                            bar.style.transitionDuration = `${durationMs}ms`;
+                            bar.style.width = '0%';
+                        });
+                        timer = setTimeout(dismiss, durationMs);
+                    }
+                });
+            };
+
+            // Trigger pop-up notifications from Laravel session flashes / validation errors
+            document.querySelectorAll('#flash-toast-queue [data-toast-msg]').forEach((item, index) => {
+                const msg = item.getAttribute('data-toast-msg');
+                const type = item.getAttribute('data-toast-type') || 'info';
+                const title = item.getAttribute('data-toast-title') || null;
+                if (msg) {
+                    setTimeout(() => window.satsetToast(msg, type, title, type === 'error' ? 6000 : 4500), index * 120);
+                }
+            });
+
+            // Global In-App Confirmation Modal
+            const confirmModal = document.getElementById('satset-confirm-modal');
+            const confirmCard = document.getElementById('satset-confirm-card');
+            const confirmTitleEl = document.getElementById('satset-confirm-title');
+            const confirmMsgEl = document.getElementById('satset-confirm-message');
+            const confirmIconWrap = document.getElementById('satset-confirm-icon-wrap');
+            const confirmOkBtn = document.getElementById('satset-confirm-ok');
+            const confirmCancelBtn = document.getElementById('satset-confirm-cancel');
+            let pendingResolver = null;
+
+            function closeConfirm(result) {
+                if (!confirmModal) return;
+                confirmModal.classList.add('opacity-0');
+                confirmCard?.classList.add('scale-95');
+                setTimeout(() => {
+                    confirmModal.classList.add('hidden');
+                    if (pendingResolver) {
+                        const r = pendingResolver;
+                        pendingResolver = null;
+                        r(result);
+                    }
+                }, 140);
+            }
+
+            window.satsetConfirm = function (options = {}) {
+                const opts = typeof options === 'string' ? { message: options } : options;
+                if (!confirmModal) {
+                    return Promise.resolve(true);
+                }
+                confirmTitleEl.textContent = opts.title || 'Konfirmasi Tindakan';
+                confirmMsgEl.textContent = opts.message || 'Apakah Anda yakin ingin melanjutkan?';
+                confirmOkBtn.textContent = opts.confirmText || 'Ya, Lanjutkan';
+                confirmCancelBtn.textContent = opts.cancelText || 'Batal';
+
+                if (opts.danger) {
+                    confirmIconWrap.className = 'w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0';
+                    confirmOkBtn.className = 'min-h-[38px] px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer transition';
+                } else {
+                    confirmIconWrap.className = 'w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0';
+                    confirmOkBtn.className = 'min-h-[38px] px-4 py-1.5 rounded-lg bg-[#141619] hover:bg-[#272A30] text-white text-xs font-semibold cursor-pointer transition';
+                }
+
+                confirmModal.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    confirmModal.classList.remove('opacity-0');
+                    confirmCard?.classList.remove('scale-95');
+                    confirmOkBtn.focus();
+                });
+
+                return new Promise((resolve) => {
+                    pendingResolver = resolve;
+                });
+            };
+
+            confirmCancelBtn?.addEventListener('click', () => closeConfirm(false));
+            confirmOkBtn?.addEventListener('click', () => closeConfirm(true));
+            confirmModal?.addEventListener('click', (e) => {
+                if (e.target === confirmModal) closeConfirm(false);
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && pendingResolver) closeConfirm(false);
+            });
+
+            // Intercept any click on button[data-confirm] or submit on form[data-confirm]
+            document.addEventListener('click', async (e) => {
+                const btn = e.target.closest('button[data-confirm], a[data-confirm]');
+                if (!btn) return;
+                if (btn.dataset.confirmedOnce === '1') {
+                    delete btn.dataset.confirmedOnce;
+                    return;
+                }
+                e.preventDefault();
+                const ok = await window.satsetConfirm({
+                    title: btn.dataset.confirmTitle || 'Konfirmasi Tindakan',
+                    message: btn.dataset.confirm,
+                    confirmText: btn.dataset.confirmOk || 'Ya, Lanjutkan',
+                    danger: btn.dataset.confirmDanger === '1',
+                });
+                if (!ok) return;
+
+                if (btn.tagName === 'A' && btn.href) {
+                    window.location.href = btn.href;
+                    return;
+                }
+                const targetForm = btn.form || btn.closest('form');
+                if (targetForm) {
+                    targetForm.dataset.confirmedOnce = '1';
+                    btn.dataset.confirmedOnce = '1';
+                    if (typeof targetForm.requestSubmit === 'function') {
+                        targetForm.requestSubmit(btn);
+                    } else {
+                        targetForm.submit();
+                    }
+                }
+            });
+
+            document.addEventListener('submit', async (e) => {
+                const form = e.target;
+                if (!form || !form.dataset || !form.dataset.confirm) return;
+                if (form.dataset.confirmedOnce === '1') {
+                    delete form.dataset.confirmedOnce;
+                    return;
+                }
+                e.preventDefault();
+                const ok = await window.satsetConfirm({
+                    title: form.dataset.confirmTitle || 'Konfirmasi Tindakan',
+                    message: form.dataset.confirm,
+                    confirmText: form.dataset.confirmOk || 'Ya, Lanjutkan',
+                    danger: form.dataset.confirmDanger === '1',
+                });
+                if (ok) {
+                    form.dataset.confirmedOnce = '1';
+                    form.submit();
+                }
+            });
+
             setInterval(async () => {
                 if (document.visibilityState !== 'visible') return;
                 try {
