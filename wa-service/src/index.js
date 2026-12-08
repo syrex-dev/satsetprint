@@ -162,13 +162,16 @@ async function startWhatsApp() {
           const pushName = msg.pushName || 'Pelanggan';
 
           if (isFromMe) {
+            if (!text || text.trim() === '' || resolvedJid.endsWith('@lid')) {
+              continue;
+            }
             await fetch(LARAVEL_WEBHOOK_URL, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
               body: JSON.stringify({
                 from: senderPhone,
                 name: pushName,
-                message: text.trim() || '[Balasan Admin]',
+                message: text.trim(),
                 from_admin: true,
                 secret: LARAVEL_WEBHOOK_SECRET
               })
@@ -281,8 +284,9 @@ app.post('/send', async (req, res) => {
 
     let targetJid = `${cleanPhone}@s.whatsapp.net`;
     try {
-      const [check] = await sock.onWhatsApp(cleanPhone);
-      if (check && check.exists === false) {
+      const results = await sock.onWhatsApp(cleanPhone);
+      const check = Array.isArray(results) ? results[0] : null;
+      if (Array.isArray(results) && (!check || !check.exists)) {
         return res.status(400).json({ ok: false, message: `Nomor +${cleanPhone} tidak terdaftar di WhatsApp.` });
       }
       if (check?.jid) {
@@ -294,6 +298,7 @@ app.post('/send', async (req, res) => {
 
     const sentMsg = await sock.sendMessage(targetJid, { text: message });
     trackBotMessage(sentMsg);
+    console.log(`[SatSet-WA] Sent to ${targetJid} (id: ${sentMsg?.key?.id || '-'})`);
     return res.json({ ok: true });
   } catch (err) {
     console.error('[SatSet-WA] /send error:', err);
