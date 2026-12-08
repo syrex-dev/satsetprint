@@ -237,9 +237,29 @@
                         Buka File &amp; Detail
                     </a>
 
+                    @if ($order->payment_proof_path)
+                        <button type="button"
+                                onclick="openDashboardProofModal({
+                                    src: @js(route('admin.orders.payment-proof', $order)),
+                                    downloadUrl: @js(route('admin.orders.payment-proof', ['order' => $order, 'download' => 1])),
+                                    isPdf: @js(str_ends_with(strtolower($order->payment_proof_path), '.pdf')),
+                                    code: @js('#' . $order->order_code),
+                                    customer: @js($order->customer_name),
+                                    amount: @js('Rp ' . number_format($order->effectivePrice(), 0, ',', '.')),
+                                    statusLabel: @js($order->payment_status->label()),
+                                    isPaid: @js($order->payment_status->value === 'PAID'),
+                                    paidAction: @js(route('admin.orders.paid', $order)),
+                                    rejectAction: @js(route('admin.orders.payment-reject', $order))
+                                })"
+                                class="min-h-[40px] inline-flex items-center justify-center px-3 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer transition">
+                            Cek Bukti Bayar
+                        </button>
+                    @endif
+
                     @if ($order->payment_status->value === 'WAITING_VERIFICATION')
                         <form action="{{ route('admin.orders.paid', $order) }}" method="POST">
                             @csrf
+                            <input type="hidden" name="notify_wa" value="1">
                             <button class="w-full min-h-[40px] px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition">Verifikasi Lunas</button>
                         </form>
                     @elseif ($order->status->value === 'PENDING_CONFIRMATION')
@@ -340,10 +360,29 @@
                             </td>
                             <td class="py-3.5 px-4 align-top text-right">
                                 <div class="inline-flex items-center gap-1.5 justify-end flex-wrap">
+                                    @if ($order->payment_proof_path)
+                                        <button type="button"
+                                                onclick="openDashboardProofModal({
+                                                    src: @js(route('admin.orders.payment-proof', $order)),
+                                                    downloadUrl: @js(route('admin.orders.payment-proof', ['order' => $order, 'download' => 1])),
+                                                    isPdf: @js(str_ends_with(strtolower($order->payment_proof_path), '.pdf')),
+                                                    code: @js('#' . $order->order_code),
+                                                    customer: @js($order->customer_name),
+                                                    amount: @js('Rp ' . number_format($order->effectivePrice(), 0, ',', '.')),
+                                                    statusLabel: @js($order->payment_status->label()),
+                                                    isPaid: @js($order->payment_status->value === 'PAID'),
+                                                    paidAction: @js(route('admin.orders.paid', $order)),
+                                                    rejectAction: @js(route('admin.orders.payment-reject', $order))
+                                                })"
+                                                class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-semibold cursor-pointer transition">
+                                            Cek Bukti
+                                        </button>
+                                    @endif
                                     @if ($order->payment_status->value === 'WAITING_VERIFICATION')
                                         <form action="{{ route('admin.orders.paid', $order) }}" method="POST" class="inline">
                                             @csrf
-                                            <button class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-semibold cursor-pointer transition">Lunas</button>
+                                            <input type="hidden" name="notify_wa" value="1">
+                                            <button class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer transition">Verifikasi Lunas</button>
                                         </form>
                                     @endif
                                     <a href="{{ route('admin.orders.show', $order) }}"
@@ -396,10 +435,111 @@
             {{ $orders->links() }}
         </div>
     @endif
+
+    <!-- Quick Payment Proof Preview Modal -->
+    <div id="dash-proof-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center" onclick="closeDashboardProofModal()">
+        <div class="relative max-w-xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl border border-[#E3E1DA]" onclick="event.stopPropagation()">
+            <div class="px-4 py-3 border-b border-[#EFECE5] flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 text-xs font-bold text-[#141619]">
+                        <span id="dash-proof-code" class="font-mono"></span>
+                        <span>&bull;</span>
+                        <span id="dash-proof-customer" class="truncate"></span>
+                    </div>
+                    <div class="text-[11px] text-[#575B64] mt-0.5">
+                        Tagihan: <strong id="dash-proof-amount" class="font-mono text-[#141619]"></strong>
+                        (<span id="dash-proof-status"></span>)
+                    </div>
+                </div>
+                <button type="button" onclick="closeDashboardProofModal()" aria-label="Tutup pratinjau"
+                        class="px-3 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] text-[#141619] text-xs font-bold cursor-pointer">
+                    Tutup
+                </button>
+            </div>
+
+            <div class="bg-[#F8F7F3] p-3 flex items-center justify-center min-h-[220px]">
+                <img id="dash-proof-img" src="" alt="Bukti Pembayaran" class="max-h-[62vh] w-auto object-contain rounded-lg bg-white">
+                <div id="dash-proof-pdf-note" class="hidden text-center space-y-2 py-8">
+                    <span class="inline-block px-3 py-1 rounded bg-white border border-[#DBD8CE] font-mono text-xs font-bold text-[#141619]">PDF</span>
+                    <p class="text-xs text-[#575B64]">Bukti pembayaran berformat PDF. Klik <strong>Buka Penuh</strong> di bawah.</p>
+                </div>
+            </div>
+
+            <div class="px-4 py-3 border-t border-[#EFECE5] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2">
+                    <a id="dash-proof-open" href="#" target="_blank" class="px-3 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] font-semibold text-[#141619]">Buka Penuh</a>
+                    <a id="dash-proof-download" href="#" class="px-3 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] font-semibold text-[#141619]">Download</a>
+                </div>
+                <div class="flex items-center gap-2">
+                    <form id="dash-proof-reject-form" action="" method="POST" class="hidden"
+                          data-confirm="Tolak bukti bayar ini dan minta pelanggan mengirim ulang?"
+                          data-confirm-title="Tolak Bukti Pembayaran"
+                          data-confirm-ok="Ya, Tolak"
+                          data-confirm-danger="1">
+                        @csrf
+                        <input type="hidden" name="notify_wa" value="1">
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 font-semibold cursor-pointer transition">
+                            Tolak
+                        </button>
+                    </form>
+                    <form id="dash-proof-paid-form" action="" method="POST" class="hidden">
+                        @csrf
+                        <input type="hidden" name="notify_wa" value="1">
+                        <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer transition">
+                            Verifikasi Lunas
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @push('scripts')
 <script>
+function openDashboardProofModal(opts) {
+    const modal = document.getElementById('dash-proof-modal');
+    const img = document.getElementById('dash-proof-img');
+    const pdfNote = document.getElementById('dash-proof-pdf-note');
+
+    document.getElementById('dash-proof-code').textContent = opts.code || '';
+    document.getElementById('dash-proof-customer').textContent = opts.customer || '';
+    document.getElementById('dash-proof-amount').textContent = opts.amount || '';
+    document.getElementById('dash-proof-status').textContent = opts.statusLabel || '';
+    document.getElementById('dash-proof-open').href = opts.src;
+    document.getElementById('dash-proof-download').href = opts.downloadUrl || opts.src;
+
+    if (opts.isPdf) {
+        img.classList.add('hidden');
+        pdfNote.classList.remove('hidden');
+    } else {
+        img.src = opts.src;
+        img.classList.remove('hidden');
+        pdfNote.classList.add('hidden');
+    }
+
+    const paidForm = document.getElementById('dash-proof-paid-form');
+    const rejectForm = document.getElementById('dash-proof-reject-form');
+    if (!opts.isPaid && opts.paidAction) {
+        paidForm.action = opts.paidAction;
+        paidForm.classList.remove('hidden');
+        rejectForm.action = opts.rejectAction;
+        rejectForm.classList.remove('hidden');
+    } else {
+        paidForm.classList.add('hidden');
+        rejectForm.classList.add('hidden');
+    }
+
+    modal.classList.remove('hidden');
+}
+
+function closeDashboardProofModal() {
+    document.getElementById('dash-proof-modal').classList.add('hidden');
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDashboardProofModal();
+});
 (() => {
     let lastSnapshot = @json($metrics);
     setInterval(async () => {

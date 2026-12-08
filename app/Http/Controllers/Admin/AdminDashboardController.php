@@ -345,13 +345,110 @@ class AdminDashboardController extends Controller
         return back()->with('success', "Rincian order #{$order->order_code} berhasil disimpan.");
     }
 
-    public function markPaid(PrintOrder $order): RedirectResponse
+    public function markPaid(Request $request, PrintOrder $order, WhatsAppBotService $waBot): RedirectResponse
     {
         $order->update([
             'payment_status' => PaymentStatus::PAID,
         ]);
 
-        return back()->with('success', "Pembayaran order #{$order->order_code} ditandai LUNAS.");
+        $msg = "Pembayaran order #{$order->order_code} ditandai LUNAS.";
+        if ($request->boolean('notify_wa') && $order->customer_phone !== 'WALKIN') {
+            $totalFormatted = 'Rp '.number_format($order->effectivePrice(), 0, ',', '.');
+            $sent = $waBot->sendTextMessage(
+                $order->customer_phone,
+                "*[PEMBAYARAN DITERIMA • #{$order->order_code}]*\n\n"
+                ."Pembayaran sebesar *{$totalFormatted}* sudah kami verifikasi *LUNAS*. Terima kasih! Pesanan Anda segera kami proses sesuai antrean."
+            );
+            if ($sent['ok'] ?? false) {
+                $msg .= ' Notifikasi WA terkirim ke pelanggan.';
+            }
+        }
+
+        return back()->with('success', $msg);
+    }
+
+    public function paymentProof(Request $request, PrintOrder $order): BinaryFileResponse
+    {
+        abort_unless($order->payment_proof_path && Storage::disk('public')->exists($order->payment_proof_path), 404);
+
+        $path = Storage::disk('public')->path($order->payment_proof_path);
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: 'jpg');
+        $detectedMime = strtolower((string) (@mime_content_type($path) ?: 'image/jpeg'));
+        $safeInlineMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
+        $downloadName = "bukti-bayar-{$order->order_code}.{$ext}";
+
+        if ($request->boolean('download') || ! in_array($detectedMime, $safeInlineMimes, true)) {
+            return response()->download($path, $downloadName);
+        }
+
+        return response()->file($path, [
+            'Content-Type' => $detectedMime,
+            'Content-Disposition' => 'inline; filename="'.$downloadName.'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function uploadPaymentProof(Request $request, PrintOrder $order): RedirectResponse
+    {
+        $validated = $request->validate([
+            'proof' => ['required', 'file', 'max:10240', 'mimes:jpg,jpeg,png,webp,gif,pdf'],
+            'mark_paid' => ['nullable', 'boolean'],
+        ]);
+
+        if ($order->payment_proof_path) {
+            Storage::disk('public')->delete($order->payment_proof_path);
+        }
+
+        /** @var UploadedFile $file */
+        $file = $request->file('proof');
+        $ext = $this->resolveSafeUploadExtension($file);
+        $proofPath = $file->storeAs('payment-proofs', Str::uuid().'.'.$ext, 'public');
+
+        $newPaymentStatus = $request->boolean('mark_paid')
+            ? PaymentStatus::PAID
+            : ($order->payment_status === PaymentStatus::PAID ? PaymentStatus::PAID : PaymentStatus::WAITING_VERIFICATION);
+
+        $order->update([
+            'payment_proof_path' => $proofPath,
+            'payment_status' => $newPaymentStatus,
+        ]);
+
+        return back()->with('success', "Bukti pembayaran untuk order #{$order->order_code} berhasil diunggah.");
+    }
+
+    public function rejectPaymentProof(Request $request, PrintOrder $order, WhatsAppBotService $waBot): RedirectResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:200'],
+            'notify_wa' => ['nullable', 'boolean'],
+        ]);
+
+        if ($order->payment_proof_path) {
+            Storage::disk('public')->delete($order->payment_proof_path);
+        }
+
+        $order->update([
+            'payment_proof_path' => null,
+            'payment_status' => PaymentStatus::UNPAID,
+        ]);
+
+        $msg = "Bukti bayar order #{$order->order_code} ditolak dan status dikembalikan ke Belum Bayar.";
+        $reason = trim((string) ($validated['reason'] ?? ''));
+
+        if ($request->boolean('notify_wa', true) && $order->customer_phone !== 'WALKIN') {
+            $reasonLine = $reason !== '' ? "\nCatatan: {$reason}" : '';
+            $sent = $waBot->sendTextMessage(
+                $order->customer_phone,
+                "*[CEK ULANG BUKTI BAYAR • #{$order->order_code}]*\n\n"
+                ."Maaf Kak, bukti transfer yang dikirim belum dapat kami verifikasi.{$reasonLine}\n"
+                .'Silakan kirim ulang foto/screenshot bukti bayar yang jelas di chat ini ya.'
+            );
+            if ($sent['ok'] ?? false) {
+                $msg .= ' Permintaan kirim ulang dikirim ke WA.';
+            }
+        }
+
+        return back()->with('success', $msg);
     }
 
     public function downloadFile(PrintFile $file): BinaryFileResponse

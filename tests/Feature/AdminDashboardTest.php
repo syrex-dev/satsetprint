@@ -824,4 +824,84 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($admin)->delete("/admin/options/{$opt->id}")->assertRedirect();
         $this->assertDatabaseMissing('print_options', ['id' => $opt->id]);
     }
+
+    public function test_admin_can_preview_upload_verify_and_reject_payment_proof(): void
+    {
+        Storage::fake('public');
+        Http::fake([
+            'http://127.0.0.1:3200/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        $admin = User::factory()->create();
+        $order = PrintOrder::create([
+            'order_code' => 'SSP-261209-101',
+            'customer_name' => 'Rizki',
+            'customer_phone' => '6281234567890',
+            'status' => OrderStatus::PENDING_CONFIRMATION,
+            'payment_status' => PaymentStatus::UNPAID,
+            'total_pages' => 10,
+            'estimated_price' => 10000,
+        ]);
+
+        // Show page renders empty payment proof state
+        $this->actingAs($admin)->get("/admin/orders/{$order->id}")
+            ->assertStatus(200)
+            ->assertSee('Pembayaran & Bukti Bayar')
+            ->assertSee('Belum ada file bukti pembayaran terlampir');
+
+        // Upload manual proof without immediate PAID flag -> sets WAITING_VERIFICATION
+        $img = UploadedFile::fake()->image('struk.jpg', 400, 600);
+        $this->actingAs($admin)->post("/admin/orders/{$order->id}/payment-proof", [
+            'proof' => $img,
+        ])->assertRedirect();
+
+        $order->refresh();
+        $this->assertSame(PaymentStatus::WAITING_VERIFICATION, $order->payment_status);
+        $this->assertNotNull($order->payment_proof_path);
+        Storage::disk('public')->assertExists($order->payment_proof_path);
+
+        // Protected preview & download route works
+        $this->actingAs($admin)->get("/admin/orders/{$order->id}/payment-proof")
+            ->assertStatus(200);
+        $this->actingAs($admin)->get("/admin/orders/{$order->id}/payment-proof?download=1")
+            ->assertStatus(200);
+
+        // Dashboard shows "Cek Bukti" button & show page shows "Cek Bukti Bayar"
+        $this->actingAs($admin)->get('/admin?status=WAITING_VERIFICATION')
+            ->assertStatus(200)
+            ->assertSee('Cek Bukti');
+        $this->actingAs($admin)->get("/admin/orders/{$order->id}")
+            ->assertStatus(200)
+            ->assertSee('Cek Bukti Bayar');
+
+        // Reject proof deletes file, resets status to UNPAID, and notifies customer via WA
+        $oldPath = $order->payment_proof_path;
+        $this->actingAs($admin)->post("/admin/orders/{$order->id}/payment-reject", [
+            'reason' => 'Foto buram',
+            'notify_wa' => '1',
+        ])->assertRedirect();
+
+        $order->refresh();
+        $this->assertSame(PaymentStatus::UNPAID, $order->payment_status);
+        $this->assertNull($order->payment_proof_path);
+        Storage::disk('public')->assertMissing($oldPath);
+        Http::assertSent(fn ($req) => str_contains($req->url(), '/send') && str_contains((string) $req['message'], 'Foto buram'));
+
+        // Re-upload & verify paid with WA confirmation
+        $img2 = UploadedFile::fake()->image('struk-jelas.png', 500, 700);
+        $this->actingAs($admin)->post("/admin/orders/{$order->id}/payment-proof", [
+            'proof' => $img2,
+            'mark_paid' => '1',
+        ])->assertRedirect();
+
+        $this->assertSame(PaymentStatus::PAID, $order->fresh()->payment_status);
+
+        // Mark paid endpoint also supports optional notify_wa
+        $order->update(['payment_status' => PaymentStatus::WAITING_VERIFICATION]);
+        $this->actingAs($admin)->post("/admin/orders/{$order->id}/paid", [
+            'notify_wa' => '1',
+        ])->assertRedirect();
+        $this->assertSame(PaymentStatus::PAID, $order->fresh()->payment_status);
+        Http::assertSent(fn ($req) => str_contains($req->url(), '/send') && str_contains((string) $req['message'], 'LUNAS'));
+    }
 }

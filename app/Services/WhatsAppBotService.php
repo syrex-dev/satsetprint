@@ -556,9 +556,12 @@ class WhatsAppBotService
             $guessedExt = 'jpg';
         }
         $isRasterImage = in_array($guessedExt, ['jpg', 'png', 'webp', 'gif'], true);
+        $hasPendingUnpaidOrder = $session->activeOrder
+            && $session->activeOrder->status === OrderStatus::PENDING_CONFIRMATION
+            && $session->activeOrder->payment_status !== PaymentStatus::PAID;
         $isPaymentProof = ($session->state === 'AWAITING_PAYMENT_PROOF' && $isRasterImage)
-            || (($mediaType === 'image' || $isRasterImage)
-                && preg_match('/\b(bayar|tf|transfer|bukti|lunas|qris)\b/i', $lowerCaption));
+            || ($isRasterImage && preg_match('/\b(bayar|tf|transfer|bukti|lunas|qris)\b/i', $lowerCaption))
+            || ($isRasterImage && $hasPendingUnpaidOrder && preg_match('/\b(sudah|udah|done|selesai|struk|resi|ini min|cek min)\b/i', $lowerCaption));
 
         if ($isPaymentProof && $isRasterImage) {
             $unpaidOrder = $session->activeOrder;

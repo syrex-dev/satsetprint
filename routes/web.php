@@ -34,6 +34,9 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('/orders/{order}/status', [AdminDashboardController::class, 'updateStatus'])->name('orders.status');
     Route::post('/orders/{order}/details', [AdminDashboardController::class, 'updateDetails'])->name('orders.details');
     Route::post('/orders/{order}/paid', [AdminDashboardController::class, 'markPaid'])->name('orders.paid');
+    Route::get('/orders/{order}/payment-proof', [AdminDashboardController::class, 'paymentProof'])->name('orders.payment-proof');
+    Route::post('/orders/{order}/payment-proof', [AdminDashboardController::class, 'uploadPaymentProof'])->name('orders.payment-proof.upload');
+    Route::post('/orders/{order}/payment-reject', [AdminDashboardController::class, 'rejectPaymentProof'])->name('orders.payment-reject');
     Route::delete('/orders/{order}', [AdminDashboardController::class, 'destroyOrder'])->name('orders.destroy');
 
     Route::get('/files/{file}/download', [AdminDashboardController::class, 'downloadFile'])->name('files.download');
