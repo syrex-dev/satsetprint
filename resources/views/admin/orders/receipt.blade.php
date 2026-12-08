@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Nota #{{ $order->order_code }} — {{ $setting->store_name ?: 'Sat Set Print' }}</title>
+    <title>SPrint | Nota #{{ $order->order_code }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,600,700|jetbrains-mono:500,700" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
