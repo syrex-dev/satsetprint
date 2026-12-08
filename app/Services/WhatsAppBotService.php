@@ -349,9 +349,9 @@ class WhatsAppBotService
             return $this->reply($cleanFrom, $session->active_order_id, $this->getMainMenuText($name, $storeName, $setting));
         }
 
-        // Fast deterministic exit for final confirmation ("OKE" / "FIX" / "LANJUT" in AWAITING_FINAL_CONFIRM),
+        // Fast deterministic exit for final confirmation ("OKE" / "FIX" / "LANJUT" in AWAITING_FINAL_CONFIRM or AWAITING_REVISION_OPTIONS),
         // initial "LANJUT", cancellation, pure revision trigger ("ubah" / "ada yang kelewat"), or clear rule-matched workflow steps
-        if ($session->state === 'AWAITING_FINAL_CONFIRM' && $session->activeOrder && in_array($session->activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true)) {
+        if (in_array($session->state, ['AWAITING_FINAL_CONFIRM', 'AWAITING_REVISION_OPTIONS'], true) && $session->activeOrder && in_array($session->activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true)) {
             if ($this->isFinalConfirmationIntent($stripped, $lowerText)) {
                 return $this->finalizeConfirmedOrder($session, $session->activeOrder, $cleanFrom, $name, $storeName, $setting);
             }
@@ -475,8 +475,12 @@ class WhatsAppBotService
                 }
 
                 $isRevision = $session->state !== 'AWAITING_OPTIONS' || $session->activeOrder->status !== OrderStatus::DRAFT;
+                $allowFallbackOptions = ! $isQuestion
+                    && ($this->hasRevisionOptionChange($lowerText)
+                        || $stripped === 'lanjut'
+                        || (! $setting->hasGeminiEnabled() && in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_REVISION_OPTIONS'], true)));
 
-                if (in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_REVISION_OPTIONS'], true) || $this->hasRevisionOptionChange($lowerText)) {
+                if ($allowFallbackOptions) {
                     return $this->applyPrintOptions(
                         $session,
                         $session->activeOrder,
@@ -534,7 +538,7 @@ class WhatsAppBotService
         }
 
         // 10. Context-aware Fallback
-        return $this->reply($cleanFrom, $session->active_order_id, $this->getFallbackText($name, $storeName, $session));
+        return $this->reply($cleanFrom, $session->active_order_id, $this->getFallbackText($name, $storeName, $session, $text));
     }
 
     protected function handleMediaUpload(
@@ -1219,7 +1223,7 @@ class WhatsAppBotService
             'HUMAN_ADMIN' => $this->startHumanHandoffFlow($session, $phone, $name, $rawText, $storeName),
             'CONFIRM_ORDER' => match (true) {
                 $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => $this->finalizeConfirmedOrder($session, $activeOrder, $phone, $name, $storeName, $setting),
-                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session, $rawText)),
             },
             'CANCEL_ORDER' => match (true) {
                 $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => $this->cancelActiveOrder($session, $activeOrder, $phone, $name),
@@ -1229,7 +1233,7 @@ class WhatsAppBotService
                     "Order *#{$activeOrder->order_code}* saat ini sudah berstatus *{$activeOrder->status->label()}*.\n\n"
                     .'Untuk pembatalan mendadak, silakan ketik *ADMIN* agar langsung dibantu operator.'
                 ),
-                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session, $rawText)),
             },
             'ASK_REVISION_HELP' => match (true) {
                 $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => tap(
@@ -1248,7 +1252,7 @@ class WhatsAppBotService
                     "Order *#{$activeOrder->order_code}* saat ini sudah berstatus *{$activeOrder->status->label()}*.\n\n"
                     .'Silakan ketik *ADMIN* untuk koordinasi perubahan dengan operator.'
                 ),
-                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session, $rawText)),
             },
             'SET_DELIVERY' => match (true) {
                 $session->state === 'AWAITING_DELIVERY_LOCATION' && $activeOrder && ($options['pickup_method'] ?? null) !== 'PICKUP' => $this->applyDeliveryLocation($session, $activeOrder, $phone, $name, $rawText),
@@ -1263,7 +1267,7 @@ class WhatsAppBotService
                     $options,
                     $session->state !== 'AWAITING_OPTIONS' || $activeOrder->status !== OrderStatus::DRAFT
                 ),
-                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session, $rawText)),
             },
             'APPLY_OPTIONS', 'REVISE_ORDER' => match (true) {
                 $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => $this->applyStructuredPrintOptions(
@@ -1283,9 +1287,9 @@ class WhatsAppBotService
                     "Order *#{$activeOrder->order_code}* saat ini sudah berstatus *{$activeOrder->status->label()}*.\n\n"
                     .'Silakan ketik *ADMIN* jika ingin mengubah detail order ini.'
                 ),
-                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session, $rawText)),
             },
-            default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+            default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session, $rawText)),
         };
     }
 
@@ -1606,31 +1610,73 @@ class WhatsAppBotService
             .'_Balas angka *1–5*, atau ketik *HARGA*, *CEK*, *BAYAR*, *ADMIN*._';
     }
 
-    protected function getFallbackText(string $name, string $storeName, ?WaChatSession $session = null): string
+    protected function getFallbackText(string $name, string $storeName, ?WaChatSession $session = null, string $incomingText = ''): string
     {
-        if ($session?->state === 'AWAITING_FINAL_CONFIRM' && $session->activeOrder) {
-            return "Halo {$name}, draf order *#{$session->activeOrder->order_code}* siap diproses.\n\n"
-                ."• Balas *OKE* / *FIX* kalau sudah pas semua (nanti langsung kami kirim info bayarnya)\n"
-                ."• Atau langsung balas perubahannya jika masih ada yang mau ditambah/diubah\n"
-                .'• Ketik *BATAL* untuk membatalkan.';
+        $trimmedName = trim($name);
+        $firstName = ($trimmedName !== '' && strcasecmp($trimmedName, 'Pelanggan') !== 0)
+            ? trim((string) strtok($trimmedName, ' '))
+            : 'Kak';
+        $lower = strtolower(trim($incomingText));
+        $activeOrder = $session?->activeOrder;
+        $orderCode = $activeOrder?->order_code;
+
+        $nextHintId = match (true) {
+            $activeOrder && $session?->state === 'AWAITING_REVISION_OPTIONS' => "\n\nKalau masih ada yang mau diubah untuk order *#{$orderCode}*, langsung ketik saja ya (atau balas *OKE* / *FIX* kalau ternyata sudah pas).",
+            $activeOrder && $session?->state === 'AWAITING_FINAL_CONFIRM' => "\n\nDraf order *#{$orderCode}* tinggal balas *OKE* / *FIX* kalau sudah pas semua, atau langsung tulis kalau ada yang mau diubah.",
+            $activeOrder && $session?->state === 'AWAITING_OPTIONS' && $activeOrder->status === OrderStatus::DRAFT => "\n\nUntuk order *#{$orderCode}*, tinggal balas mau cetak seperti apa ya (misal: *Warna A4 2x jilid*, atau *LANJUT*).",
+            default => '',
+        };
+
+        if ($lower !== '' && preg_match('/\b(maneh|urang|teu|tiasa|sabaraha|kumaha|punten|atuh|deui|nuhun|bade|naon|muhun)\b/i', $lower)) {
+            $sundaHint = match (true) {
+                $activeOrder && $session?->state === 'AWAITING_REVISION_OPTIONS' => "\n\nSok bade ngarobih naon tina pesenan *#{$orderCode}*? Sebutkeun wae langsung, atanapi bales *OKE* / *FIX* upami parantos pas.",
+                $activeOrder && $session?->state === 'AWAITING_FINAL_CONFIRM' => "\n\nPesenan *#{$orderCode}* kantun bales *OKE* / *FIX* upami parantos pas sadayana, atanapi mangga sebutkeun upami aya nu bade ditambahkeun.",
+                $activeOrder && $session?->state === 'AWAITING_OPTIONS' && $activeOrder->status === OrderStatus::DRAFT => "\n\nKanggo *#{$orderCode}*, mangga pilih bade cetak kumaha (conto: *Warna A4 2x jilid*, atanapi *LANJUT*).",
+                default => "\n\nMangga kirim file PDF / DOCX / foto upami bade ngeprint, atanapi ketik *HARGA* kanggo ningal tarifna.",
+            };
+
+            return "Muhun tiasa pisan Kang/Teh {$firstName}, mangga nyariosna santai wae 😊{$sundaHint}";
         }
 
-        if ($session?->state === 'AWAITING_OPTIONS' && $session->activeOrder && $session->activeOrder->status === OrderStatus::DRAFT) {
-            return "Halo {$name}, file untuk order *#{$session->activeOrder->order_code}* sudah siap dipilih.\n\n"
-                ."Balas saja mau cetak seperti apa (contoh: *Warna A4 2x jilid*, atau *LANJUT* untuk standar Hitam Putih A4 1x).\n"
+        if ($lower !== '' && preg_match('/\b(ongkir\w*|ongkos|antar|anter|kirim|kampus|poltekmi|polman)\b/i', $lower) && (str_contains($incomingText, '?') || preg_match('/\b(berapa|brp|kena|sabaraha|ada|gratis)\b/i', $lower))) {
+            return "Untuk pengantaran kampus di {$storeName}, ongkirnya:\n\n"
+                .$this->campusChoicesBulletText()
+                .($nextHintId !== '' ? $nextHintId : "\n\nMau sekalian kirim file atau lanjut proses?");
+        }
+
+        if ($lower !== '' && preg_match('/\b(gamau|gak mau|ga mau|belum transfer|cash|tunai|cod)\b/i', $lower)) {
+            return "Santai saja Kak {$firstName} 😊 Di *{$storeName}* bisa bayar *cash/tunai langsung saat ambil di toko atau saat diantar (COD)* kok, jadi gak harus transfer dulu."
+                .($nextHintId !== '' ? $nextHintId : "\n\nAda lagi yang mau dibantu, Kak?");
+        }
+
+        if ($session?->state === 'AWAITING_FINAL_CONFIRM' && $activeOrder) {
+            return "Siap Kak {$firstName}, draf order *#{$activeOrder->order_code}* sudah siap diproses nih.\n\n"
+                ."• Balas *OKE* / *FIX* kalau sudah pas semua (nanti langsung kami kirim info bayarnya)\n"
+                ."• Atau langsung tulis kalau masih ada yang mau ditambah/diubah\n"
+                .'• Ketik *BATAL* kalau mau membatalkan.';
+        }
+
+        if ($session?->state === 'AWAITING_REVISION_OPTIONS' && $activeOrder) {
+            return "Boleh Kak {$firstName}, silakan langsung tulis perubahan yang diinginkan untuk order *#{$activeOrder->order_code}* (misal: *tambah jilid*, *ganti F4*, *2 rangkap*, atau *ambil di toko*).\n\n"
+                .'_Atau balas *OKE* / *FIX* kalau ternyata sudah pas semua, atau *BATAL*._';
+        }
+
+        if ($session?->state === 'AWAITING_OPTIONS' && $activeOrder && $activeOrder->status === OrderStatus::DRAFT) {
+            return "Halo Kak {$firstName}, file untuk order *#{$activeOrder->order_code}* sudah masuk ya.\n\n"
+                ."Tinggal balas mau cetak seperti apa (contoh: *Warna A4 2x jilid*, atau *LANJUT* untuk standar Hitam Putih A4 1x).\n"
                 .'_Ketik *BATAL* untuk batal, atau *ADMIN* jika butuh bantuan._';
         }
 
-        if ($session?->state === 'AWAITING_PAYMENT_PROOF' && $session->activeOrder && $session->activeOrder->status === OrderStatus::PENDING_CONFIRMATION) {
-            return "Halo {$name}, order *#{$session->activeOrder->order_code}* saat ini sedang aktif.\n\n"
-                ."• Kirim *foto bukti transfer* jika sudah membayar\n"
-                ."• Tulis perubahan jika ada yang salah (contoh: *tambah jilid*, *ganti F4*, *2 rangkap*)\n"
-                .'• Ketik *CEK* untuk status, *BATAL* untuk membatalkan, atau *ADMIN*.';
+        if ($session?->state === 'AWAITING_PAYMENT_PROOF' && $activeOrder && $activeOrder->status === OrderStatus::PENDING_CONFIRMATION) {
+            return "Order *#{$activeOrder->order_code}* masih aktif Kak {$firstName}.\n\n"
+                ."• Kirim *foto bukti transfer* jika sudah transfer (atau bisa bayar tunai pas ambil/antar)\n"
+                ."• Tulis perubahan jika masih ada yang mau direvisi (misal: *tambah jilid*, *ganti F4*, *2 rangkap*)\n"
+                .'• Ketik *CEK* untuk status, *BATAL* untuk batal, atau *ADMIN*.';
         }
 
-        return "Halo {$name}, ada yang bisa dibantu di *{$storeName}*?\n\n"
-            ."Langsung kirim *file PDF / DOCX / foto* untuk order print.\n"
-            .'Atau ketik *MENU* (daftar menu), *HARGA*, *CEK*, *BAYAR*, atau *ADMIN*.';
+        return "Halo Kak {$firstName}, ada yang bisa dibantu di *{$storeName}*?\n\n"
+            ."Langsung kirim *file PDF / DOCX / foto* di chat ini untuk order print, atau tanya apa saja bebas.\n"
+            .'_Shortcut cepat: *MENU*, *HARGA*, *CEK*, *BAYAR*, atau *ADMIN*._';
     }
 
     protected function startHumanHandoffFlow(WaChatSession $session, string $phone, string $name, string $text, string $storeName): array

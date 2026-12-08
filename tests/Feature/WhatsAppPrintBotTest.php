@@ -625,6 +625,21 @@ class WhatsAppPrintBotTest extends TestCase
                     ]],
                 ], 200)
                 ->push(['error' => ['message' => 'Rate limited']], 500)
+                ->push(['error' => ['message' => 'Quota exceeded']], 429)
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'parts' => [[
+                                'text' => json_encode([
+                                    'intent' => 'GENERAL_CHAT',
+                                    'options' => [],
+                                    'reply_text' => 'Bisa cash/COD juga kok Kak Dewi saat diantar nanti!',
+                                ]),
+                            ]],
+                        ],
+                    ]],
+                ], 200)
+                ->push(['error' => ['message' => 'Backend down']], 500)
                 ->push(['candidates' => [['content' => ['parts' => [['text' => 'OK']]]]]], 200),
             'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
         ]);
@@ -681,14 +696,33 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertStringContainsString('Muhun tiasa pisan Teh Dewi!', $sundaRes->json('reply'));
         $this->assertStringNotContainsString('Apakah sudah ini saja', $sundaRes->json('reply'));
 
-        // If Gemini errors (HTTP 500) on a conversational question, bot falls back cleanly without breaking
+        // If Gemini errors (HTTP 500) on an ongkir question while revising, bot answers ongkir & doesn't hallucinate an option change
         $fallbackRes = $this->postJson('/api/whatsapp/webhook', [
             'from' => '6281666777888',
             'name' => 'Dewi',
             'message' => 'ongkirnya kalau kesana kena berapa ya min?',
         ])->assertStatus(200);
 
+        $this->assertStringContainsString('Rp 2.000', (string) $fallbackRes->json('reply'));
         $this->assertStringContainsString('OKE', (string) $fallbackRes->json('reply'));
+        $this->assertStringNotContainsString('pilihannya sudah saya perbarui', (string) $fallbackRes->json('reply'));
+
+        // Primary model 429 fails over cleanly to backup Flash-Lite model
+        $failoverRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'gamau transfer dulu, bayar nanti pas nyampe bisa?',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('cash/COD juga kok Kak Dewi', (string) $failoverRes->json('reply'));
+
+        // Even if Gemini is completely down (500) during Sunda banter, fallback responds warmly in Sunda
+        $sundaFallbackRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'maneh bisa bahasa sunda teu min',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('Muhun tiasa pisan Kang/Teh Dewi', (string) $sundaFallbackRes->json('reply'));
+        $this->assertStringNotContainsString('draf order', (string) $sundaFallbackRes->json('reply'));
 
         // Finalize via confirmation ("fix")
         $finalizeDewi = $this->postJson('/api/whatsapp/webhook', [
