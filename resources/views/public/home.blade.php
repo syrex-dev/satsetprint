@@ -203,11 +203,23 @@
                                 &bull; Titik temu: <strong>{{ $trackedOrder->delivery_address }}</strong>
                             @endif
                         </div>
-                    @elseif ($trackedOrder->status->value === 'READY' && $setting->store_address)
-                        <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-                            <strong>Siap diambil:</strong> {{ $setting->store_address }}
-                            @if ($setting->business_hours)
-                                <span class="text-emerald-700">({{ $setting->business_hours }})</span>
+                    @elseif ($trackedOrder->status->value === 'READY' && ($setting->store_address || $setting->mapsLink()))
+                        <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <strong>Siap diambil:</strong> {{ $setting->store_address ?: $setting->store_name }}
+                                @if ($setting->business_hours)
+                                    <span class="text-emerald-700">({{ $setting->business_hours }})</span>
+                                @endif
+                            </div>
+                            @if ($setting->mapsLink())
+                                <a href="{{ $setting->mapsLink() }}" target="_blank" rel="noopener"
+                                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-emerald-300 text-emerald-900 font-semibold hover:bg-emerald-100 shrink-0 w-fit">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                                        <circle cx="12" cy="10" r="3"/>
+                                    </svg>
+                                    <span>Buka Google Maps</span>
+                                </a>
                             @endif
                         </div>
                     @endif
@@ -352,10 +364,22 @@
                         <li>Terima kode order &amp; estimasi biaya otomatis, lalu pantau progres di halaman ini.</li>
                     </ol>
 
-                    @if ($setting->store_address)
-                        <div class="p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] text-xs">
-                            <span class="block text-[10px] font-bold uppercase text-[#717680] mb-0.5">Alamat Toko</span>
-                            <span class="font-medium text-[#141619]">{{ $setting->store_address }}</span>
+                    @if ($setting->store_address || $setting->mapsLink())
+                        <div class="p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] text-xs space-y-2">
+                            <div>
+                                <span class="block text-[10px] font-bold uppercase text-[#717680] mb-0.5">Alamat Toko</span>
+                                <span class="font-medium text-[#141619]">{{ $setting->store_address ?: 'Lihat lokasi di Google Maps' }}</span>
+                            </div>
+                            @if ($setting->mapsLink())
+                                <a href="{{ $setting->mapsLink() }}" target="_blank" rel="noopener"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#EFEDE6] border border-[#DBD8CE] text-xs font-semibold text-[#141619] transition">
+                                    <svg class="w-3.5 h-3.5 text-[#0F62FE]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                                        <circle cx="12" cy="10" r="3"/>
+                                    </svg>
+                                    <span>Buka di Google Maps</span>
+                                </a>
+                            @endif
                         </div>
                     @endif
 

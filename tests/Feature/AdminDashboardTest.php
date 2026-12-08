@@ -479,4 +479,23 @@ class AdminDashboardTest extends TestCase
         ])->assertStatus(200)
             ->assertJson(['ok' => true]);
     }
+
+    public function test_admin_can_save_store_maps_url_and_public_page_renders_gmaps_link(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)->post('/admin/settings', [
+            'store_name' => 'Sat Set Print',
+            'store_address' => 'Jl. KH Abdul Halim No. 10, Majalengka',
+            'store_maps_url' => 'https://maps.app.goo.gl/SatSetMajalengka',
+        ])->assertRedirect();
+
+        $setting = Setting::current()->fresh();
+        $this->assertSame('https://maps.app.goo.gl/SatSetMajalengka', $setting->mapsLink());
+
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertSee('https://maps.app.goo.gl/SatSetMajalengka', false)
+            ->assertSee('Buka di Google Maps');
+    }
 }

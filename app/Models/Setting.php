@@ -11,6 +11,7 @@ class Setting extends Model
         'store_tagline',
         'business_hours',
         'store_address',
+        'store_maps_url',
         'admin_whatsapp',
         'whatsapp_bot_active',
         'whatsapp_bot_phone',
@@ -43,5 +44,20 @@ class Setting extends Model
             'whatsapp_auto_reply' => true,
             'whatsapp_status_notify' => true,
         ]);
+    }
+
+    public function mapsLink(): ?string
+    {
+        $custom = trim((string) $this->store_maps_url);
+        if ($custom !== '') {
+            return $custom;
+        }
+
+        $address = trim((string) $this->store_address);
+        if ($address !== '') {
+            return 'https://www.google.com/maps/search/?api=1&query='.urlencode($address);
+        }
+
+        return null;
     }
 }

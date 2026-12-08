@@ -154,11 +154,13 @@ class WhatsAppBotService
         $storeName = $setting->store_name ?: 'Sat Set Print';
         $priceFormatted = 'Rp '.number_format($order->effectivePrice(), 0, ',', '.');
 
+        $mapsUrl = $setting->mapsLink();
         $readyLine = $order->pickup_method === 'DELIVERY'
             ? "Kabar baik {$order->customer_name}! Cetakan untuk order *#{$order->order_code}* sudah *SELESAI & SIAP DIANTAR* ke *{$order->campusLabel()}*.\n"
                 .($order->delivery_address ? "- Titik Temu / Catatan: {$order->delivery_address}\n" : '')
             : "Kabar baik {$order->customer_name}! Cetakan untuk order *#{$order->order_code}* sudah *SELESAI & SIAP DIAMBIL*.\n"
-                .($setting->store_address ? "- Alamat Ambil: {$setting->store_address}\n" : '');
+                .($setting->store_address ? "- Alamat Ambil: {$setting->store_address}\n" : '')
+                .($mapsUrl ? "- Lokasi Maps: {$mapsUrl}\n" : '');
 
         $message = match ($order->status) {
             OrderStatus::QUEUED => "*[{$storeName} - ANTREAN CETAK]*\n\n"
@@ -704,6 +706,8 @@ class WhatsAppBotService
                 ->count();
         }
 
+        $mapsUrl = $setting->mapsLink();
+
         return "*[STATUS ORDER #{$order->order_code}]*\n\n"
             ."• Status: *{$order->status->label()}*\n"
             .($queuePosition > 0 ? "• Posisi Antrean: *#{$queuePosition}*\n" : '')
@@ -711,6 +715,7 @@ class WhatsAppBotService
             ."• Finishing: {$order->bindingLabel()}\n"
             ."• Total: *{$price}* ({$order->payment_status->label()})\n"
             .($order->status === OrderStatus::READY && $setting->store_address ? "\nAmbil di: {$setting->store_address}\n" : '')
+            .($order->status === OrderStatus::READY && $order->pickup_method !== 'DELIVERY' && $mapsUrl ? "Maps: {$mapsUrl}\n" : '')
             ."\nKetik *CHAT ADMIN* jika ada perubahan atau pertanyaan.";
     }
 

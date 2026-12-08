@@ -113,10 +113,22 @@
                 <input id="admin_whatsapp" type="text" name="admin_whatsapp" value="{{ old('admin_whatsapp', $setting->admin_whatsapp) }}" placeholder="62812..." inputmode="tel"
                        class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
             </div>
-            <div class="sm:col-span-2">
+            <div>
                 <label for="store_address" class="block font-semibold text-[#141619] mb-1.5">Alamat Pengambilan</label>
-                <input id="store_address" type="text" name="store_address" value="{{ old('store_address', $setting->store_address) }}"
+                <input id="store_address" type="text" name="store_address" value="{{ old('store_address', $setting->store_address) }}" placeholder="Jl. ... Majalengka"
                        class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+            </div>
+            <div>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <label for="store_maps_url" class="block font-semibold text-[#141619]">Link Google Maps Lokasi Toko (Opsional)</label>
+                    @if ($setting->mapsLink())
+                        <a href="{{ $setting->mapsLink() }}" target="_blank" rel="noopener" class="text-[11px] font-semibold text-[#0F62FE] hover:underline">
+                            Buka Maps
+                        </a>
+                    @endif
+                </div>
+                <input id="store_maps_url" type="url" name="store_maps_url" value="{{ old('store_maps_url', $setting->store_maps_url) }}" placeholder="https://maps.app.goo.gl/..."
+                       class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
             </div>
         </div>
 
