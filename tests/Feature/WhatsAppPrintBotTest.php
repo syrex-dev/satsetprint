@@ -62,7 +62,8 @@ class WhatsAppPrintBotTest extends TestCase
 
         $menu->assertStatus(200);
         $this->assertStringContainsString('[1] Kirim File & Order Print', $menu->json('reply'));
-        $this->assertStringContainsString('[4] Chat dengan Admin', $menu->json('reply'));
+        $this->assertStringContainsString('[4] Pembayaran & Konfirmasi Transfer', $menu->json('reply'));
+        $this->assertStringContainsString('[5] Chat dengan Admin', $menu->json('reply'));
 
         $prices = $this->postJson('/api/whatsapp/webhook', [
             'from' => '628123456789',
@@ -73,6 +74,26 @@ class WhatsAppPrintBotTest extends TestCase
         $prices->assertStatus(200);
         $this->assertStringContainsString('Print Hitam Putih A4', $prices->json('reply'));
         $this->assertStringContainsString('Rp 500', $prices->json('reply'));
+        $this->assertStringContainsString('Ketik *0* atau *MENU*', $prices->json('reply'));
+
+        // Choosing option 4 shows payment instructions + back to menu hint
+        $payment = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628123456789',
+            'name' => 'Andi',
+            'message' => '4',
+        ]);
+        $payment->assertStatus(200);
+        $this->assertStringContainsString('BCA 123456 a.n Sat Set Print', $payment->json('reply'));
+        $this->assertStringContainsString('Ketik *0* atau *MENU*', $payment->json('reply'));
+
+        // Typing 0 returns to main menu
+        $backToMenu = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628123456789',
+            'name' => 'Andi',
+            'message' => '0',
+        ]);
+        $backToMenu->assertStatus(200);
+        $this->assertStringContainsString('[1] Kirim File & Order Print', $backToMenu->json('reply'));
     }
 
     public function test_buyer_can_upload_pdf_specify_options_and_submit_payment_proof(): void
@@ -142,6 +163,7 @@ class WhatsAppPrintBotTest extends TestCase
         $handoff->assertStatus(200);
         $handoff->assertJson(['ok' => true, 'handoff' => true]);
         $this->assertStringContainsString('terhubung dengan *Admin Sat Set Print Test*', $handoff->json('reply'));
+        $this->assertStringContainsString('ketik *MENU* atau */bot*', $handoff->json('reply'));
 
         // Follow-up stays silent
         $followUp = $this->postJson('/api/whatsapp/webhook', [

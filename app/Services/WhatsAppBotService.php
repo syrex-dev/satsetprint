@@ -263,7 +263,7 @@ class WhatsAppBotService
 
         // 0. Active Human Handoff -> keep bot silent unless customer explicitly exits
         if ($session->isHumanHandoffActive()) {
-            if (in_array($lowerText, ['/menu', '/start', '/bot', '/selesai', 'selesai chat', 'kembali ke bot', 'aktifkan bot'], true)) {
+            if (in_array($lowerText, ['0', 'menu', '/menu', '/start', '/bot', '/selesai', 'selesai chat', 'kembali ke bot', 'aktifkan bot'], true)) {
                 $this->endHumanHandoff($session);
 
                 return $this->reply($cleanFrom, $session->active_order_id, $this->getMainMenuText($name, $storeName, $setting));
@@ -285,7 +285,7 @@ class WhatsAppBotService
             return $this->handleMediaUpload($session, $cleanFrom, $name, $text, $mediaFile, $mediaType, $storeName);
         }
 
-        if (empty($text)) {
+        if ($text === '') {
             return ['ok' => true, 'reply' => null];
         }
 
@@ -310,13 +310,18 @@ class WhatsAppBotService
             return $this->lookupLatestOrdersByPhone($cleanFrom, $name, $storeName, $setting);
         }
 
+        if (in_array($stripped, ['4', 'bayar', 'pembayaran', 'transfer', 'tf', 'rekening', 'qris', 'cara bayar'], true)) {
+            return $this->replyPaymentInstructions($session, $cleanFrom, $name, $storeName, $setting);
+        }
+
         if (in_array($stripped, ['1', 'order', 'print', 'cetak', 'kirim file'], true)) {
             return $this->reply(
                 $cleanFrom,
                 $session->active_order_id,
                 "*[ORDER PRINT {$storeName}]*\n\n"
                 ."Silakan langsung *kirim file dokumen* (PDF / DOCX / JPG / PNG) Anda di chat ini.\n"
-                .'Bot otomatis membaca jumlah halaman dan menghitung estimasi biayanya.'
+                ."Bot otomatis membaca jumlah halaman dan menghitung estimasi biayanya.\n\n"
+                .'_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._'
             );
         }
 
@@ -578,7 +583,8 @@ class WhatsAppBotService
             ."• Estimasi Total: *{$priceFormatted}*{$feeNote}\n"
             .$paymentNote
             .$deliveryPrompt."\n\n"
-            ."Order Anda sudah masuk ke antrean admin *{$storeName}*. Ketik *CEK* kapan saja untuk memantau status cetak."
+            ."Order Anda sudah masuk ke antrean admin *{$storeName}*. Ketik *CEK* kapan saja untuk memantau status cetak.\n"
+            .'_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._'
         );
     }
 
@@ -677,7 +683,9 @@ class WhatsAppBotService
             return $this->reply(
                 $phone,
                 null,
-                "Halo {$name}, belum ada order print aktif atas nomor ini.\n\nKirimkan file dokumen (PDF/DOCX/gambar) langsung di chat ini untuk mulai order!"
+                "Halo {$name}, belum ada order print aktif atas nomor ini.\n\n"
+                ."Kirimkan file dokumen (PDF/DOCX/gambar) langsung di chat ini untuk mulai order.\n\n"
+                .'_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._'
             );
         }
 
@@ -691,8 +699,58 @@ class WhatsAppBotService
             $price = 'Rp '.number_format($order->effectivePrice(), 0, ',', '.');
             $lines[] = "*{$num}. #{$order->order_code}* — *{$order->status->label()}*\n   {$order->colorLabel()} {$order->paper_size} ({$order->total_pages} hal x{$order->copies}) • {$price}";
         }
+        $lines[] = "\n_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._";
 
         return $this->reply($phone, $orders->first()->id, implode("\n", $lines));
+    }
+
+    protected function replyPaymentInstructions(
+        WaChatSession $session,
+        string $phone,
+        string $name,
+        string $storeName,
+        Setting $setting,
+    ): array {
+        $unpaidOrder = $session->activeOrder;
+        if (! $unpaidOrder || $unpaidOrder->payment_status === PaymentStatus::PAID || $unpaidOrder->status === OrderStatus::DRAFT) {
+            $unpaidOrder = PrintOrder::where('customer_phone', $phone)
+                ->where('status', '!=', OrderStatus::DRAFT->value)
+                ->where('status', '!=', OrderStatus::CANCELLED->value)
+                ->where('payment_status', '!=', PaymentStatus::PAID->value)
+                ->latest('id')
+                ->first();
+        }
+
+        if ($unpaidOrder) {
+            $session->update([
+                'state' => 'AWAITING_PAYMENT_PROOF',
+                'active_order_id' => $unpaidOrder->id,
+            ]);
+        }
+
+        $lines = ["*[PEMBAYARAN - {$storeName}]*\n"];
+
+        if ($unpaidOrder) {
+            $totalFormatted = 'Rp '.number_format($unpaidOrder->effectivePrice(), 0, ',', '.');
+            $lines[] = "Tagihan Order *#{$unpaidOrder->order_code}*: *{$totalFormatted}* ({$unpaidOrder->payment_status->label()})";
+        } else {
+            $lines[] = "Halo {$name}, berikut informasi pembayaran di *{$storeName}*:";
+        }
+
+        if ($setting->bank_account_info) {
+            $lines[] = "\n*Rekening / E-Wallet:*\n{$setting->bank_account_info}";
+        } else {
+            $lines[] = "\nPembayaran dapat dilakukan tunai saat ambil/antar atau minta nomor rekening ke admin.";
+        }
+
+        if ($setting->qris_image_path) {
+            $lines[] = "\n*QRIS Toko:* ".url('/');
+        }
+
+        $lines[] = "\nSetelah transfer, silakan *kirim foto bukti transfer* langsung di chat ini agar admin segera memverifikasi.";
+        $lines[] = '_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._';
+
+        return $this->reply($phone, $unpaidOrder?->id, implode("\n", $lines));
     }
 
     protected function formatOrderStatusText(PrintOrder $order, string $storeName, Setting $setting): string
@@ -716,7 +774,7 @@ class WhatsAppBotService
             ."• Total: *{$price}* ({$order->payment_status->label()})\n"
             .($order->status === OrderStatus::READY && $setting->store_address ? "\nAmbil di: {$setting->store_address}\n" : '')
             .($order->status === OrderStatus::READY && $order->pickup_method !== 'DELIVERY' && $mapsUrl ? "Maps: {$mapsUrl}\n" : '')
-            ."\nKetik *CHAT ADMIN* jika ada perubahan atau pertanyaan.";
+            ."\nKetik *CHAT ADMIN* jika ada perubahan, atau ketik *0* / *MENU* untuk kembali ke menu utama.";
     }
 
     protected function getTariffListText(string $storeName, Setting $setting): string
@@ -736,6 +794,7 @@ class WhatsAppBotService
         }
         $lines[] = "\nTersedia antar ke kampus *Poltekmi* & *Polman Majalengka*!";
         $lines[] = 'Langsung kirim file dokumen Anda di sini untuk hitung total otomatis.';
+        $lines[] = "\n_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._";
 
         return implode("\n", $lines);
     }
@@ -748,24 +807,27 @@ class WhatsAppBotService
             ."Selamat datang di *{$storeName}* ({$hours}).\n\n"
             ."Mau ngeprint sat set? Pilih layanan atau langsung kirim filenya:\n\n"
             ."*[1] Kirim File & Order Print*\n"
-            ."Langsung kirim file PDF / DOCX / foto di chat ini.\n"
+            ."Ketik *1* atau langsung kirim file PDF / DOCX / foto di chat ini.\n"
             ."_Bisa ambil di toko atau antar ke Kampus Poltekmi & Polman Majalengka._\n\n"
             ."*[2] Cek Daftar Harga*\n"
             ."Ketik *2* atau *HARGA*\n\n"
             ."*[3] Cek Status Antrean*\n"
             ."Ketik *3* atau *CEK*\n\n"
-            ."*[4] Chat dengan Admin*\n"
-            .'Ketik *4* atau *CHAT ADMIN* untuk langsung terhubung dengan admin.';
+            ."*[4] Pembayaran & Konfirmasi Transfer*\n"
+            ."Ketik *4* atau *BAYAR* untuk lihat rekening & kirim bukti bayar\n\n"
+            ."*[5] Chat dengan Admin*\n"
+            .'Ketik *5* atau *CHAT ADMIN* untuk langsung terhubung dengan admin.';
     }
 
     protected function getFallbackText(string $name, string $storeName): string
     {
         return "Halo {$name}, pesan Anda diterima di *{$storeName}*.\n\n"
             ."• Langsung kirim *file PDF / dokumen / foto* untuk mulai order print\n"
-            ."• Ketik *HARGA* untuk lihat tarif cetak\n"
-            ."• Ketik *CEK* untuk cek status antrean order Anda\n"
-            ."• Ketik *CHAT ADMIN* untuk bicara langsung dengan admin\n"
-            .'• Ketik *MENU* untuk tampilkan menu utama';
+            ."• Ketik *2* atau *HARGA* untuk lihat tarif cetak\n"
+            ."• Ketik *3* atau *CEK* untuk cek status antrean order Anda\n"
+            ."• Ketik *4* atau *BAYAR* untuk info pembayaran & kirim bukti transfer\n"
+            ."• Ketik *5* atau *CHAT ADMIN* untuk bicara langsung dengan admin\n"
+            .'• Ketik *0* atau *MENU* untuk tampilkan menu utama';
     }
 
     protected function startHumanHandoffFlow(WaChatSession $session, string $phone, string $name, string $text, string $storeName): array
@@ -784,7 +846,8 @@ class WhatsAppBotService
             $phone,
             $session->active_order_id,
             "Baik {$name}, Anda sekarang terhubung dengan *Admin {$storeName}*.\n\n"
-            .'Asisten otomatis dijeda untuk percakapan ini. Silakan langsung sampaikan kebutuhan Anda, admin kami akan segera membalas.',
+            ."Asisten otomatis dijeda untuk percakapan ini. Silakan langsung sampaikan kebutuhan Anda, admin kami akan segera membalas.\n\n"
+            .'_Untuk kembali ke asisten bot & daftar menu, ketik *MENU* atau */bot* kapan saja._',
             ['handoff' => true]
         );
     }
@@ -815,7 +878,7 @@ class WhatsAppBotService
         $stripped = rtrim($normalized, " \t\n\r\0\x0B?!.,");
 
         $exact = [
-            '4', 'no 4', 'nomor 4', 'admin', 'min', 'cs', 'operator',
+            '5', 'no 5', 'nomor 5', 'admin', 'min', 'cs', 'operator',
             'chat admin', 'chat dengan admin', 'chat sama admin',
             'hubungi admin', 'bicara dengan admin', 'tanya admin', 'live chat',
         ];
@@ -836,7 +899,7 @@ class WhatsAppBotService
 
     protected function isGreeting(string $lowerText, string $stripped): bool
     {
-        return in_array($stripped, ['halo', 'hi', 'hai', 'p', 'tes', 'test', 'menu', 'help', '/start', '/menu', 'start', 'assalamualaikum', 'pagi', 'siang', 'sore', 'malam'], true)
+        return in_array($stripped, ['0', 'kembali', 'menu utama', 'daftar menu', 'halo', 'hi', 'hai', 'p', 'tes', 'test', 'menu', 'help', '/start', '/menu', 'start', 'assalamualaikum', 'pagi', 'siang', 'sore', 'malam'], true)
             || str_starts_with($lowerText, 'halo')
             || str_starts_with($lowerText, 'hai')
             || str_starts_with($lowerText, '/start')
