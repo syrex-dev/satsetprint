@@ -131,6 +131,9 @@ async function startWhatsApp() {
           if (!remoteJid || remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') {
             continue;
           }
+          const resolvedJid = (remoteJid.endsWith('@lid') && (msg.key.remoteJidAlt || msg.key.senderPn))
+            ? (msg.key.remoteJidAlt || msg.key.senderPn)
+            : remoteJid;
 
           const isFromMe = Boolean(msg.key.fromMe);
           if (isFromMe) {
@@ -156,7 +159,7 @@ async function startWhatsApp() {
             continue;
           }
 
-          const senderPhone = remoteJid.replace('@s.whatsapp.net', '');
+          const senderPhone = resolvedJid.replace('@s.whatsapp.net', '').replace('@lid', '').split(':')[0];
           const pushName = msg.pushName || 'Pelanggan';
 
           if (isFromMe) {
@@ -277,11 +280,25 @@ app.post('/send', async (req, res) => {
     if (cleanPhone.startsWith('08')) cleanPhone = '628' + cleanPhone.slice(2);
     else if (cleanPhone.startsWith('8')) cleanPhone = '628' + cleanPhone.slice(1);
 
-    const sentMsg = await sock.sendMessage(`${cleanPhone}@s.whatsapp.net`, { text: message });
+    let targetJid = `${cleanPhone}@s.whatsapp.net`;
+    try {
+      const [check] = await sock.onWhatsApp(cleanPhone);
+      if (check && check.exists === false) {
+        return res.status(400).json({ ok: false, message: `Nomor +${cleanPhone} tidak terdaftar di WhatsApp.` });
+      }
+      if (check?.jid) {
+        targetJid = check.jid;
+      }
+    } catch (lookupErr) {
+      console.warn('[SatSet-WA] onWhatsApp check warning:', lookupErr?.message || lookupErr);
+    }
+
+    const sentMsg = await sock.sendMessage(targetJid, { text: message });
     trackBotMessage(sentMsg);
     return res.json({ ok: true });
   } catch (err) {
-    return res.status(500).json({ ok: false, message: err.message });
+    console.error('[SatSet-WA] /send error:', err);
+    return res.status(500).json({ ok: false, message: err?.message || 'Gagal mengirim pesan WhatsApp.' });
   }
 });
 
