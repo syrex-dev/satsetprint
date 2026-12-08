@@ -365,16 +365,24 @@ class WhatsAppBotService
             return $this->cancelActiveOrder($session, $session->activeOrder, $cleanFrom, $name);
         }
 
-        $isQuestion = str_contains($text, '?') || (bool) preg_match('/\b(berapa|brp|ada gak|ada ga|bisa gak|bisa ga|gimana|apa saja|apa aja|kapan|buka|tutup|ongkirnya|kena berapa)\b/i', $lowerText);
+        $isQuestion = str_contains($text, '?')
+            || (bool) preg_match('/\b(berapa|brp|ada gak|ada ga|bisa gak|bisa ga|gimana|apa saja|apa aja|kapan|buka|tutup|ongkirnya|kena berapa|teu|tiasa|sabaraha|kumaha|naha|emang|kenapa|cash|tunai|cod)\b/i', $lowerText);
 
-        // Instant deterministic workflow handling (<10ms) when buyer is inside an active order step and not asking a general question
+        // Instant deterministic workflow handling (<10ms) when buyer gives explicit workflow commands/options (not casual chat or questions)
         if (! $isQuestion && ! $this->isGreeting($lowerText, $stripped)) {
             if ($session->state === 'AWAITING_DELIVERY_LOCATION' && $session->activeOrder) {
                 if ($this->hasPickupSwitchKeyword($lowerText)) {
                     return $this->applyPrintOptions($session, $session->activeOrder, $cleanFrom, $name, $text, $storeName, $setting, true);
                 }
 
-                return $this->applyDeliveryLocation($session, $session->activeOrder, $cleanFrom, $name, $text);
+                // When Gemini is active, allow pure non-location chatter to pass through to Gemini unless user wrote location/campus/short junk
+                $looksLikeDeliveryInput = $this->detectDeliveryDetails('antar '.$text)[1] !== 'OTHER'
+                    || $this->cleanDeliveryAddress($text) !== null && str_word_count($text) <= 4
+                    || ! $setting->hasGeminiEnabled();
+
+                if ($looksLikeDeliveryInput) {
+                    return $this->applyDeliveryLocation($session, $session->activeOrder, $cleanFrom, $name, $text);
+                }
             }
 
             if ($session->activeOrder && in_array($session->activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true)) {
@@ -385,13 +393,16 @@ class WhatsAppBotService
                         $cleanFrom,
                         $session->activeOrder->id,
                         "*[UBAH PILIHAN • #{$session->activeOrder->order_code}]*\n\n"
-                        ."Silakan ketik perubahan yang diinginkan (misal: *Warna F4 2x jilid*, *Tambah jilid spiral*, atau *Ambil di toko*).\n\n"
-                        .'_Ketik *BATAL* jika ingin membatalkan order ini._'
+                        ."Boleh banget Kak, silakan langsung tulis bagian mana yang mau diubah untuk order *#{$session->activeOrder->order_code}* (misal: *Warna F4 2x jilid*, *Tambah jilid spiral*, atau *Ambil di toko*).\n\n"
+                        .'_Kalau mau batalin pesanannya juga tinggal ketik *BATAL* ya._'
                     );
                 }
 
                 $isRevision = $session->state !== 'AWAITING_OPTIONS' || $session->activeOrder->status !== OrderStatus::DRAFT;
-                if (in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_REVISION_OPTIONS'], true) || $this->hasRevisionOptionChange($lowerText)) {
+                $shouldRunRuleOptions = $this->hasRevisionOptionChange($lowerText)
+                    || (! $setting->hasGeminiEnabled() && in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_REVISION_OPTIONS'], true));
+
+                if ($shouldRunRuleOptions) {
                     return $this->applyPrintOptions(
                         $session,
                         $session->activeOrder,
@@ -1225,9 +1236,9 @@ class WhatsAppBotService
                     $this->reply(
                         $phone,
                         $activeOrder->id,
-                        "*[UBAH PILIHAN • #{$activeOrder->order_code}]*\n\n"
-                        ."Silakan ketik perubahan yang diinginkan (misal: *Warna F4 2x jilid*, *Tambah jilid spiral*, atau *Ambil di toko*).\n\n"
-                        .'_Ketik *BATAL* jika ingin membatalkan order ini._'
+                        $replyText !== ''
+                            ? $replyText
+                            : "Boleh banget Kak, silakan langsung tulis bagian mana yang mau diubah untuk order *#{$activeOrder->order_code}* (misal: *Warna F4 2x jilid*, *Tambah jilid spiral*, atau *Ambil di toko*), atau ketik *BATAL*."
                     ),
                     fn () => $session->update(['state' => 'AWAITING_REVISION_OPTIONS'])
                 ),

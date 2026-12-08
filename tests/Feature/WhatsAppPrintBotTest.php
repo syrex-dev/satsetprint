@@ -611,6 +611,19 @@ class WhatsAppPrintBotTest extends TestCase
                         ],
                     ]],
                 ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'parts' => [[
+                                'text' => json_encode([
+                                    'intent' => 'GENERAL_CHAT',
+                                    'options' => [],
+                                    'reply_text' => 'Muhun tiasa pisan Teh Dewi! Sok bade ngarobih naon tina pesenanana?',
+                                ]),
+                            ]],
+                        ],
+                    ]],
+                ], 200)
                 ->push(['error' => ['message' => 'Rate limited']], 500)
                 ->push(['candidates' => [['content' => ['parts' => [['text' => 'OK']]]]]], 200),
             'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
@@ -652,6 +665,21 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertSame('DELIVERY', $order->pickup_method);
         $this->assertSame('POLTEKMI', $order->delivery_campus);
         $this->assertSame(2000, $order->delivery_fee);
+
+        // During AWAITING_REVISION_OPTIONS, Sunda banter without '?' still reaches Gemini instead of reprinting summary
+        $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'ubah',
+        ])->assertStatus(200);
+
+        $sundaRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'maneh bisa bahasa sunda teu min',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('Muhun tiasa pisan Teh Dewi!', $sundaRes->json('reply'));
+        $this->assertStringNotContainsString('Apakah sudah ini saja', $sundaRes->json('reply'));
 
         // If Gemini errors (HTTP 500) on a conversational question, bot falls back cleanly without breaking
         $fallbackRes = $this->postJson('/api/whatsapp/webhook', [
