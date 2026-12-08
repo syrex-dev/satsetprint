@@ -77,6 +77,14 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertStringContainsString('Ketik *0* atau *MENU*', $prices->json('reply'));
 
         // Choosing option 4 shows payment instructions + back to menu hint
+        Setting::current()->update([
+            'qris_image_path' => 'qris/toko-qris.png',
+            'payment_methods' => [
+                ['type' => 'BANK', 'provider' => 'BRI', 'account_number' => '99887766', 'account_name' => 'Sat Set'],
+                ['type' => 'EWALLET', 'provider' => 'GoPay', 'account_number' => '0812345000', 'account_name' => 'Sat Set'],
+            ],
+        ]);
+
         $payment = $this->postJson('/api/whatsapp/webhook', [
             'from' => '628123456789',
             'name' => 'Andi',
@@ -84,6 +92,9 @@ class WhatsAppPrintBotTest extends TestCase
         ]);
         $payment->assertStatus(200);
         $this->assertStringContainsString('BCA 123456 a.n Sat Set Print', $payment->json('reply'));
+        $this->assertStringContainsString('BRI: *99887766*', $payment->json('reply'));
+        $this->assertStringContainsString('GoPay: *0812345000*', $payment->json('reply'));
+        $this->assertStringContainsString('qris/toko-qris.png', (string) $payment->json('reply_image_url'));
         $this->assertStringContainsString('Ketik *0* atau *MENU*', $payment->json('reply'));
 
         // Typing 0 returns to main menu

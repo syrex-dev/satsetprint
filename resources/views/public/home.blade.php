@@ -224,6 +224,13 @@
                         </div>
                     @endif
 
+                    @if ($trackedOrder->payment_status->value !== 'PAID' && (! empty($setting->paymentMethodsList()) || $setting->bank_account_info || $setting->qris_image_path))
+                        <div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
+                            <span>Order belum lunas. Gunakan QRIS atau rekening m-Banking / E-Wallet toko untuk pembayaran.</span>
+                            <a href="#public-payment-box" class="font-bold underline shrink-0">Lihat Cara Bayar</a>
+                        </div>
+                    @endif
+
                     @if ($waNumber !== '')
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                             <span class="text-[11px] text-[#575B64]">Butuh revisi atau konfirmasi pembayaran?</span>
@@ -383,29 +390,84 @@
                         </div>
                     @endif
 
-                    @if ($setting->bank_account_info)
-                        <div class="p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] text-xs">
-                            <div class="flex items-center justify-between gap-2 mb-1">
-                                <span class="text-[10px] font-bold uppercase text-[#717680]">Pembayaran / Transfer</span>
-                                <button type="button" onclick="copyBankInfo(this)"
-                                        class="px-2 py-0.5 rounded bg-white border border-[#DBD8CE] hover:bg-[#EFEDE6] text-[10px] font-semibold text-[#141619] cursor-pointer">
-                                    Salin
-                                </button>
-                            </div>
-                            <span id="public-bank-info" class="font-medium text-[#141619] whitespace-pre-line block">{{ $setting->bank_account_info }}</span>
-                        </div>
-                    @endif
+                    @php $paymentMethods = $setting->paymentMethodsList(); @endphp
+                    @if (! empty($paymentMethods) || $setting->bank_account_info || $setting->qris_image_path)
+                        <div id="public-payment-box" class="space-y-3 pt-1">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-[#575B64]">Metode Pembayaran</div>
 
-                    @if ($setting->qris_image_path)
-                        <div class="p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] space-y-2 text-center">
-                            <span class="block text-[10px] font-bold uppercase text-[#717680]">QRIS Toko</span>
-                            <img src="{{ asset('storage/' . $setting->qris_image_path) }}" alt="QRIS Pembayaran" class="mx-auto max-h-52 rounded-lg border border-[#DBD8CE] bg-white p-1.5">
+                            @if (! empty($paymentMethods))
+                                <div class="space-y-2">
+                                    @foreach ($paymentMethods as $pm)
+                                        <div class="p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex items-center justify-between gap-2.5">
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ $pm['type'] === 'EWALLET' ? 'bg-sky-100 text-sky-900' : 'bg-[#EFEDE6] text-[#141619]' }}">
+                                                        {{ $pm['type'] === 'EWALLET' ? 'E-Wallet' : 'm-Banking' }}
+                                                    </span>
+                                                    <span class="font-bold text-xs text-[#141619]">{{ $pm['provider'] }}</span>
+                                                </div>
+                                                <div class="font-mono font-bold text-sm text-[#141619] mt-1">{{ $pm['account_number'] }}</div>
+                                                @if ($pm['account_name'] !== '')
+                                                    <div class="text-[11px] text-[#575B64]">a.n. {{ $pm['account_name'] }}</div>
+                                                @endif
+                                            </div>
+                                            @if ($pm['account_number'] !== '')
+                                                <button type="button" onclick="copyLiteralText('{{ $pm['account_number'] }}', this)"
+                                                        class="px-2.5 py-1.5 rounded-lg bg-white border border-[#DBD8CE] hover:bg-[#EFEDE6] text-[11px] font-semibold text-[#141619] cursor-pointer shrink-0">
+                                                    Salin
+                                                </button>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+
+                            @if ($setting->bank_account_info)
+                                <div class="p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] text-xs">
+                                    <div class="flex items-center justify-between gap-2 mb-1">
+                                        <span class="text-[10px] font-bold uppercase text-[#717680]">Info Transfer / Catatan</span>
+                                        <button type="button" onclick="copyBankInfo(this)"
+                                                class="px-2 py-0.5 rounded bg-white border border-[#DBD8CE] hover:bg-[#EFEDE6] text-[10px] font-semibold text-[#141619] cursor-pointer">
+                                            Salin
+                                        </button>
+                                    </div>
+                                    <span id="public-bank-info" class="font-medium text-[#141619] whitespace-pre-line block">{{ $setting->bank_account_info }}</span>
+                                </div>
+                            @endif
+
+                            @if ($setting->qris_image_path)
+                                <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] space-y-2.5 text-center">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-[10px] font-bold uppercase text-[#717680]">QRIS Toko</span>
+                                        <a href="{{ asset('storage/' . $setting->qris_image_path) }}" download="QRIS-SatSetPrint.png"
+                                           class="text-[11px] font-semibold text-[#0F62FE] hover:underline">
+                                            Download QRIS
+                                        </a>
+                                    </div>
+                                    <button type="button" onclick="openQrisModal('{{ asset('storage/' . $setting->qris_image_path) }}')"
+                                            class="mx-auto block rounded-lg overflow-hidden border border-[#DBD8CE] bg-white p-2 cursor-zoom-in">
+                                        <img src="{{ asset('storage/' . $setting->qris_image_path) }}" alt="QRIS Pembayaran" class="mx-auto max-h-56 object-contain">
+                                    </button>
+                                    <p class="text-[11px] text-[#717680]">Ketuk QR untuk memperbesar atau download untuk scan dari aplikasi e-wallet/m-banking.</p>
+                                </div>
+                            @endif
                         </div>
                     @endif
                 </div>
             </aside>
         </div>
     </main>
+
+    <!-- QRIS Lightbox -->
+    <div id="qris-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center" onclick="closeQrisModal()">
+        <div class="relative max-w-md w-full bg-white rounded-2xl p-4 space-y-3" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-[#141619]">Scan QRIS Pembayaran</span>
+                <button type="button" onclick="closeQrisModal()" class="px-2.5 py-1 rounded-lg bg-[#F8F7F3] text-xs font-semibold text-[#141619] cursor-pointer">Tutup</button>
+            </div>
+            <img id="qris-modal-img" src="" alt="QRIS" class="w-full max-h-[70vh] object-contain rounded-xl border border-[#E3E1DA]">
+        </div>
+    </div>
 
     @php
         $tariffMap = $tariffs->mapWithKeys(fn ($t) => [$t->code => (int) $t->price]);
@@ -484,6 +546,27 @@
                 btn.textContent = 'Tersalin';
                 setTimeout(() => { btn.textContent = orig; }, 1500);
             } catch {}
+        }
+
+        async function copyLiteralText(text, btn) {
+            try {
+                await navigator.clipboard.writeText(text);
+                const orig = btn.textContent;
+                btn.textContent = 'Tersalin';
+                setTimeout(() => { btn.textContent = orig; }, 1500);
+            } catch {}
+        }
+
+        function openQrisModal(src) {
+            const m = document.getElementById('qris-modal');
+            const img = document.getElementById('qris-modal-img');
+            if (!m || !img) return;
+            img.src = src;
+            m.classList.remove('hidden');
+        }
+
+        function closeQrisModal() {
+            document.getElementById('qris-modal')?.classList.add('hidden');
         }
 
         function showWaNotice(e) {

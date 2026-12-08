@@ -132,10 +132,64 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+        <!-- Structured Payment Methods: m-Banking & E-Wallet -->
+        <div class="pt-4 border-t border-[#EFECE5] space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-[#141619]">Daftar Transfer Bank / m-Banking &amp; E-Wallet</h3>
+                    <p class="text-[11px] text-[#575B64]">Ditampilkan rapi di halaman publik dan dikirim otomatis oleh Bot WhatsApp bersama gambar QRIS.</p>
+                </div>
+                <button type="button" id="btn-add-payment-method"
+                        class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] text-xs font-semibold text-[#141619] cursor-pointer transition self-start sm:self-auto">
+                    <span>+ Tambah Rekening / E-Wallet</span>
+                </button>
+            </div>
+
+            @php
+                $existingMethods = old('payment_methods', $setting->paymentMethodsList());
+                if (empty($existingMethods)) {
+                    $existingMethods = [
+                        ['type' => 'BANK', 'provider' => '', 'account_number' => '', 'account_name' => ''],
+                    ];
+                }
+            @endphp
+
+            <div id="payment-methods-list" class="space-y-2.5">
+                @foreach ($existingMethods as $idx => $pm)
+                    <div class="pm-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] items-center">
+                        <div class="sm:col-span-3">
+                            <select name="payment_methods[{{ $idx }}][type]" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-white border border-[#DBD8CE] text-[#141619]">
+                                <option value="BANK" @selected(($pm['type'] ?? 'BANK') === 'BANK')>Bank / m-Banking</option>
+                                <option value="EWALLET" @selected(($pm['type'] ?? 'BANK') === 'EWALLET')>E-Wallet</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-3">
+                            <input type="text" name="payment_methods[{{ $idx }}][provider]" value="{{ $pm['provider'] ?? '' }}" placeholder="BCA / BRI / DANA / GoPay"
+                                   class="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-white border border-[#DBD8CE] text-[#141619]">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <input type="text" name="payment_methods[{{ $idx }}][account_number]" value="{{ $pm['account_number'] ?? '' }}" placeholder="No. Rekening / HP"
+                                   class="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-white border border-[#DBD8CE] font-mono text-[#141619]">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <input type="text" name="payment_methods[{{ $idx }}][account_name]" value="{{ $pm['account_name'] ?? '' }}" placeholder="Atas nama"
+                                   class="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-white border border-[#DBD8CE] text-[#141619]">
+                        </div>
+                        <div class="sm:col-span-1 flex justify-end">
+                            <button type="button" onclick="this.closest('.pm-row').remove()" aria-label="Hapus metode"
+                                    class="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-[#DBD8CE] hover:border-rose-200 text-[#717680] hover:text-rose-700 cursor-pointer">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start pt-2">
             <div>
-                <label for="bank_account_info" class="block font-semibold text-[#141619] mb-1.5">Info Rekening / Transfer (dikirim otomatis saat order masuk)</label>
-                <textarea id="bank_account_info" name="bank_account_info" rows="3" placeholder="BCA 1234567890 a.n Sat Set Print / DANA 0812..."
+                <label for="bank_account_info" class="block font-semibold text-[#141619] mb-1.5">Catatan Pembayaran Tambahan (Opsional)</label>
+                <textarea id="bank_account_info" name="bank_account_info" rows="3" placeholder="Misal: Transfer sesuai nominal kode unik atau bayar tunai saat pengambilan."
                           class="w-full px-3 py-2.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] placeholder:text-[#8B909B] focus:bg-white focus:outline-none focus:border-[#141619]">{{ old('bank_account_info', $setting->bank_account_info) }}</textarea>
             </div>
 
@@ -353,5 +407,47 @@ async function copySettingValue(text, btn) {
         setTimeout(() => { btn.textContent = orig; }, 1500);
     } catch {}
 }
+
+(() => {
+    const list = document.getElementById('payment-methods-list');
+    const addBtn = document.getElementById('btn-add-payment-method');
+    let nextIdx = {{ count($existingMethods ?? []) }};
+
+    addBtn?.addEventListener('click', () => {
+        const idx = nextIdx++;
+        const row = document.createElement('div');
+        row.className = 'pm-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] items-center';
+        row.innerHTML = `
+            <div class="sm:col-span-3">
+                <select name="payment_methods[${idx}][type]" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-white border border-[#DBD8CE] text-[#141619]">
+                    <option value="BANK">Bank / m-Banking</option>
+                    <option value="EWALLET">E-Wallet</option>
+                </select>
+            </div>
+            <div class="sm:col-span-3">
+                <input type="text" name="payment_methods[${idx}][provider]" placeholder="BCA / BRI / DANA / GoPay"
+                       class="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-white border border-[#DBD8CE] text-[#141619]">
+            </div>
+            <div class="sm:col-span-3">
+                <input type="text" name="payment_methods[${idx}][account_number]" placeholder="No. Rekening / HP"
+                       class="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-white border border-[#DBD8CE] font-mono text-[#141619]">
+            </div>
+            <div class="sm:col-span-2">
+                <input type="text" name="payment_methods[${idx}][account_name]" placeholder="Atas nama"
+                       class="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-white border border-[#DBD8CE] text-[#141619]">
+            </div>
+            <div class="sm:col-span-1 flex justify-end">
+                <button type="button" onclick="this.closest('.pm-row').remove()" aria-label="Hapus metode"
+                        class="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-[#DBD8CE] hover:border-rose-200 text-[#717680] hover:text-rose-700 cursor-pointer">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button>
+            </div>
+        `;
+        list?.appendChild(row);
+        if (typeof window.initSatSetSelects === 'function') {
+            window.initSatSetSelects();
+        }
+    });
+})();
 </script>
 @endpush

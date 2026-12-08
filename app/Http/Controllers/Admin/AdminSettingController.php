@@ -33,11 +33,32 @@ class AdminSettingController extends Controller
             'store_maps_url' => ['nullable', 'url', 'max:500'],
             'admin_whatsapp' => ['nullable', 'string', 'max:30'],
             'bank_account_info' => ['nullable', 'string', 'max:500'],
+            'payment_methods' => ['nullable', 'array', 'max:20'],
+            'payment_methods.*.type' => ['nullable', 'string', 'in:BANK,EWALLET'],
+            'payment_methods.*.provider' => ['nullable', 'string', 'max:50'],
+            'payment_methods.*.account_number' => ['nullable', 'string', 'max:60'],
+            'payment_methods.*.account_name' => ['nullable', 'string', 'max:80'],
             'telegram_chat_id' => ['nullable', 'string', 'max:255'],
             'telegram_bot_token' => ['nullable', 'string', 'max:255'],
             'qris_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'remove_qris' => ['nullable', 'boolean'],
         ]);
+
+        $cleanMethods = [];
+        foreach ((array) ($validated['payment_methods'] ?? []) as $row) {
+            $provider = trim((string) ($row['provider'] ?? ''));
+            $number = trim((string) ($row['account_number'] ?? ''));
+            $holder = trim((string) ($row['account_name'] ?? ''));
+            if ($provider === '' && $number === '') {
+                continue;
+            }
+            $cleanMethods[] = [
+                'type' => ($row['type'] ?? 'BANK') === 'EWALLET' ? 'EWALLET' : 'BANK',
+                'provider' => $provider,
+                'account_number' => $number,
+                'account_name' => $holder,
+            ];
+        }
 
         $setting = Setting::current();
         $data = [
@@ -48,6 +69,7 @@ class AdminSettingController extends Controller
             'store_maps_url' => $validated['store_maps_url'] ?? null,
             'admin_whatsapp' => $validated['admin_whatsapp'] ?? null,
             'bank_account_info' => $validated['bank_account_info'] ?? null,
+            'payment_methods' => $cleanMethods,
             'telegram_chat_id' => $validated['telegram_chat_id'] ?? null,
             'whatsapp_auto_reply' => $request->boolean('whatsapp_auto_reply'),
             'whatsapp_status_notify' => $request->boolean('whatsapp_status_notify'),

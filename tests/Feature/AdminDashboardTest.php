@@ -488,14 +488,33 @@ class AdminDashboardTest extends TestCase
             'store_name' => 'Sat Set Print',
             'store_address' => 'Jl. KH Abdul Halim No. 10, Majalengka',
             'store_maps_url' => 'https://maps.app.goo.gl/SatSetMajalengka',
+            'payment_methods' => [
+                [
+                    'type' => 'BANK',
+                    'provider' => 'BCA',
+                    'account_number' => '1234567890',
+                    'account_name' => 'Sat Set Print',
+                ],
+                [
+                    'type' => 'EWALLET',
+                    'provider' => 'DANA',
+                    'account_number' => '083126005188',
+                    'account_name' => 'Sat Set Print',
+                ],
+            ],
         ])->assertRedirect();
 
         $setting = Setting::current()->fresh();
         $this->assertSame('https://maps.app.goo.gl/SatSetMajalengka', $setting->mapsLink());
+        $this->assertCount(2, $setting->paymentMethodsList());
 
         $this->get('/')
             ->assertStatus(200)
             ->assertSee('https://maps.app.goo.gl/SatSetMajalengka', false)
-            ->assertSee('Buka di Google Maps');
+            ->assertSee('Buka di Google Maps')
+            ->assertSee('BCA')
+            ->assertSee('1234567890')
+            ->assertSee('DANA')
+            ->assertSee('083126005188');
     }
 }

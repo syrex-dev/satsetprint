@@ -178,6 +178,8 @@
         }
     });
 
+    window.initSatSetSelects = initSatSetSelects;
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initSatSetSelects);
     } else {

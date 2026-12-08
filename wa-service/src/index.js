@@ -227,6 +227,7 @@ async function startWhatsApp() {
 
           const responseData = await webhookRes.json();
           const replyText = responseData?.reply;
+          const replyImageUrl = responseData?.reply_image_url;
 
           if (replyText && typeof replyText === 'string' && replyText.trim() !== '') {
             await sock.sendPresenceUpdate('composing', remoteJid);
@@ -235,6 +236,30 @@ async function startWhatsApp() {
             const sentMsg = await sock.sendMessage(remoteJid, { text: replyText });
             trackBotMessage(sentMsg);
             await sock.sendPresenceUpdate('available', remoteJid);
+          }
+
+          if (replyImageUrl && typeof replyImageUrl === 'string') {
+            try {
+              let imgRes = null;
+              try {
+                const localUrl = new URL(replyImageUrl);
+                const webhookOrigin = new URL(LARAVEL_WEBHOOK_URL).origin;
+                imgRes = await fetch(`${webhookOrigin}${localUrl.pathname}`);
+              } catch {}
+              if (!imgRes || !imgRes.ok) {
+                imgRes = await fetch(replyImageUrl);
+              }
+              if (imgRes && imgRes.ok) {
+                const imgBuf = Buffer.from(await imgRes.arrayBuffer());
+                const sentImg = await sock.sendMessage(remoteJid, {
+                  image: imgBuf,
+                  caption: responseData?.reply_image_caption || 'QRIS Pembayaran'
+                });
+                trackBotMessage(sentImg);
+              }
+            } catch (imgErr) {
+              console.error('[SatSet-WA] Failed to send reply image:', imgErr?.message || imgErr);
+            }
           }
         } catch (err) {
           console.error('[SatSet-WA] Error processing message:', err);

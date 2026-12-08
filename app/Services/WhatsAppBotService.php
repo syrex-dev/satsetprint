@@ -560,8 +560,9 @@ class WhatsAppBotService
             ."WA: https://wa.me/{$phone}"
         );
 
-        $paymentNote = $setting->bank_account_info
-            ? "\n*Pembayaran:*\n{$setting->bank_account_info}\n_(Kirim foto bukti transfer di chat ini, atau bayar saat ambil/antar)_"
+        $paymentText = $setting->formattedPaymentText();
+        $paymentNote = $paymentText !== ''
+            ? "\n*Pembayaran:*\n{$paymentText}\n_(Kirim foto bukti transfer di chat ini, atau bayar saat ambil/antar)_"
             : "\nPembayaran dapat dilakukan saat ambil/antar atau kirim foto bukti transfer di chat ini.";
 
         $deliveryPrompt = $needsDeliveryDetail
@@ -571,6 +572,12 @@ class WhatsAppBotService
         $feeNote = ($pickupMethod === 'DELIVERY' && $calc['delivery_fee'] > 0)
             ? ' (termasuk ongkir Rp '.number_format($calc['delivery_fee'], 0, ',', '.').')'
             : '';
+
+        $extra = [];
+        if ($setting->qris_image_path) {
+            $extra['reply_image_url'] = asset('storage/'.$setting->qris_image_path);
+            $extra['reply_image_caption'] = "QRIS Pembayaran {$storeName} (#{$order->order_code}) — {$priceFormatted}";
+        }
 
         return $this->reply(
             $phone,
@@ -584,7 +591,8 @@ class WhatsAppBotService
             .$paymentNote
             .$deliveryPrompt."\n\n"
             ."Order Anda sudah masuk ke antrean admin *{$storeName}*. Ketik *CEK* kapan saja untuk memantau status cetak.\n"
-            .'_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._'
+            .'_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._',
+            $extra
         );
     }
 
@@ -737,20 +745,26 @@ class WhatsAppBotService
             $lines[] = "Halo {$name}, berikut informasi pembayaran di *{$storeName}*:";
         }
 
-        if ($setting->bank_account_info) {
-            $lines[] = "\n*Rekening / E-Wallet:*\n{$setting->bank_account_info}";
+        $paymentText = $setting->formattedPaymentText();
+        if ($paymentText !== '') {
+            $lines[] = "\n{$paymentText}";
         } else {
             $lines[] = "\nPembayaran dapat dilakukan tunai saat ambil/antar atau minta nomor rekening ke admin.";
         }
 
+        $extra = [];
         if ($setting->qris_image_path) {
-            $lines[] = "\n*QRIS Toko:* ".url('/');
+            $lines[] = "\n*QRIS:* Gambar QRIS dikirim bersama pesan ini (atau lihat di ".url('/').').';
+            $extra['reply_image_url'] = asset('storage/'.$setting->qris_image_path);
+            $extra['reply_image_caption'] = $unpaidOrder
+                ? "QRIS Pembayaran {$storeName} (#{$unpaidOrder->order_code}) — Rp ".number_format($unpaidOrder->effectivePrice(), 0, ',', '.')
+                : "QRIS Pembayaran {$storeName}";
         }
 
         $lines[] = "\nSetelah transfer, silakan *kirim foto bukti transfer* langsung di chat ini agar admin segera memverifikasi.";
         $lines[] = '_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._';
 
-        return $this->reply($phone, $unpaidOrder?->id, implode("\n", $lines));
+        return $this->reply($phone, $unpaidOrder?->id, implode("\n", $lines), $extra);
     }
 
     protected function formatOrderStatusText(PrintOrder $order, string $storeName, Setting $setting): string
