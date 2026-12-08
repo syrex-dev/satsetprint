@@ -597,7 +597,11 @@ class WhatsAppBotService
 
     protected function hasPrintOptionKeywords(string $lowerText): bool
     {
-        if (preg_match('/\b(bw|hitam putih|grayscale|monochrome|warna|color|a4|f4|folio|a3|jilid|lakban|mika|spiral|laminat\w*|rangkap|copy|eksemplar|poltekmi|mardira|pmi|polman|manufaktur)\b/i', $lowerText)) {
+        if (preg_match('/\b(bw|hitam putih|hitam aja|hitam saja|grayscale|monochrome|monokrom|berwarna|warna|color|a4|f4|folio|a3|jilid|dijilid|jilidin|lakban|mika|spiral|laminat\w*|rangkap|copy|kopi|eksemplar|poltekmi|mardira|pmi|polman|manufaktur)\b/i', $lowerText)) {
+            return true;
+        }
+
+        if ($this->extractExplicitCopies($lowerText, false) !== null) {
             return true;
         }
 
@@ -610,6 +614,32 @@ class WhatsAppBotService
         }
 
         return false;
+    }
+
+    protected function extractExplicitCopies(string $lower, bool $allowBareNumber = false): ?int
+    {
+        if (preg_match('/\b(\d{1,2})\s*(?:x|rangkap|kali|copy|kopi|eksemplar|set)\b/i', $lower, $m)) {
+            return max(1, (int) $m[1]);
+        }
+
+        if (preg_match('/\b(?:x|rangkap|kali|copy|kopi|eksemplar|set|jumlah|jml|sebanyak|buat|jadi|ubah|ganti)\s*[:=]?\s*(\d{1,2})\b(?!\s*(?:hal|halaman|lembar|gsm|gram|rb|ribu|k)\b)/i', $lower, $m)) {
+            return max(1, (int) $m[1]);
+        }
+
+        if (preg_match('/(?:^|\s)x(\d{1,2})\b/i', $lower, $m)) {
+            return max(1, (int) $m[1]);
+        }
+
+        if ($allowBareNumber) {
+            $cleanedForCopies = preg_replace('/\b(?:a3|a4|f4|\d{2,4}\s*(?:gsm|gram|rb|ribu|k)|\d+\s*(?:sisi|muka|hal|halaman|lembar))\b/i', '', $lower) ?? $lower;
+            if (preg_match('/(?:^|\s)(\d{1,2})(?:\s|$)/', $cleanedForCopies, $m)) {
+                return max(1, (int) $m[1]);
+            }
+        } elseif (preg_match('/^\s*(\d{1,2})\s*$/', $lower, $m)) {
+            return max(1, (int) $m[1]);
+        }
+
+        return null;
     }
 
     protected function hasPickupSwitchKeyword(string $lowerText): bool
@@ -625,7 +655,7 @@ class WhatsAppBotService
 
     protected function isPureRevisionIntent(string $stripped, string $lowerText): bool
     {
-        if ($this->hasPrintOptionKeywords($lowerText) || $this->hasPickupSwitchKeyword($lowerText) || preg_match('/\b\d{1,2}\s*(?:x|rangkap|kali|copy|eksemplar|set)\b/i', $lowerText)) {
+        if ($this->hasPrintOptionKeywords($lowerText) || $this->hasPickupSwitchKeyword($lowerText) || $this->extractExplicitCopies($lowerText, false) !== null) {
             return false;
         }
 
@@ -642,8 +672,8 @@ class WhatsAppBotService
             return true;
         }
 
-        return (bool) preg_match('/\b(tanpa jilid|batal jilid|hapus jilid|tidak jilid|polos|hitam|antar|kirim|ojol)\b/i', $lowerText)
-            || (bool) preg_match('/\b\d{1,2}\s*(?:x|rangkap|kali|copy|eksemplar|set)\b/i', $lowerText);
+        return (bool) preg_match('/\b(tanpa jilid|batal jilid|hapus jilid|tidak jilid|tidak usah jilid|ga usah jilid|gak usah jilid|jangan dijilid|polos|hitam|antar|kirim|ojol)\b/i', $lowerText)
+            || $this->extractExplicitCopies($lowerText, false) !== null;
     }
 
     protected function cancelActiveOrder(WaChatSession $session, PrintOrder $order, string $phone, string $name): array
@@ -702,9 +732,11 @@ class WhatsAppBotService
         }
 
         $colorMode = $isRevision ? ($order->color_mode ?: 'BW') : 'BW';
-        if (preg_match('/\b(warna|color|full color)\b/i', $lower)) {
+        if (preg_match('/\b(bw|hitam putih|hitam saja|hitam aja|grayscale|monochrome|monokrom|ga warna|gak warna|tidak warna|bukan warna|jangan warna|tanpa warna)\b/i', $lower)) {
+            $colorMode = 'BW';
+        } elseif (preg_match('/\b(berwarna|warna|color|full color|fullcolor)\b/i', $lower)) {
             $colorMode = 'COLOR';
-        } elseif (preg_match('/\b(bw|hitam putih|hitam|grayscale|monochrome)\b/i', $lower)) {
+        } elseif (preg_match('/\bhitam\b/i', $lower)) {
             $colorMode = 'BW';
         } else {
             $matchedColor = $this->matchDynamicOption(PrintOption::GROUP_COLOR, $lower, '');
@@ -728,7 +760,7 @@ class WhatsAppBotService
         }
 
         $bindingType = $isRevision ? ($order->binding_type ?: 'NONE') : 'NONE';
-        if (preg_match('/\b(tanpa jilid|batal jilid|hapus jilid|tidak jilid|polos)\b/i', $lower)) {
+        if (preg_match('/\b(tanpa jilid|batal jilid|hapus jilid|tidak jilid|tidak usah jilid|ga usah jilid|gak usah jilid|jangan dijilid|polos)\b/i', $lower)) {
             $bindingType = 'NONE';
         } elseif (str_contains($lower, 'spiral')) {
             $bindingType = 'SPIRAL';
@@ -743,15 +775,8 @@ class WhatsAppBotService
             }
         }
 
-        $copies = $isRevision ? max(1, (int) $order->copies) : 1;
-        if (preg_match('/\b(\d{1,2})\s*(?:x|rangkap|kali|copy|eksemplar|set)\b/i', $lower, $m)) {
-            $copies = max(1, (int) $m[1]);
-        } elseif (! $isRevision || preg_match('/^\d{1,2}$/', trim($lower))) {
-            $cleanedForCopies = preg_replace('/\b(?:a3|a4|f4|\d{2,4}\s*(?:gsm|gram|rb|ribu|k)|\d+\s*(?:sisi|muka|hal|halaman|lembar))\b/i', '', $lower) ?? $lower;
-            if (preg_match('/(?:^|\s)(\d{1,2})(?:\s|$)/', $cleanedForCopies, $m)) {
-                $copies = max(1, (int) $m[1]);
-            }
-        }
+        $detectedCopies = $this->extractExplicitCopies($lower, ! $isRevision);
+        $copies = $detectedCopies ?? ($isRevision ? max(1, (int) $order->copies) : 1);
 
         if ($this->hasPickupSwitchKeyword($lower)) {
             [$pickupMethod, $deliveryCampus, $deliveryAddress] = ['PICKUP', null, null];

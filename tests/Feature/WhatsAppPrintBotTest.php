@@ -408,6 +408,36 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertSame(2, $order->copies);
         $this->assertSame('LAKBAN', $order->binding_type);
 
+        // 4b. Buyer types "ubah" then "rangkap 3" (number AFTER "rangkap") -> updates copies=3
+        $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281777888999',
+            'name' => 'Rudi',
+            'message' => 'ubah',
+        ])->assertStatus(200);
+
+        $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281777888999',
+            'name' => 'Rudi',
+            'message' => 'rangkap 3',
+        ])->assertStatus(200);
+
+        $order->refresh();
+        $this->assertSame(3, $order->copies);
+        $this->assertSame('COLOR', $order->color_mode);
+        $this->assertSame('F4', $order->paper_size);
+
+        // 4c. Buyer sends natural negation ("ga warna, ga usah jilid")
+        $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281777888999',
+            'name' => 'Rudi',
+            'message' => 'ga warna, ga usah jilid',
+        ])->assertStatus(200);
+
+        $order->refresh();
+        $this->assertSame('BW', $order->color_mode);
+        $this->assertSame('NONE', $order->binding_type);
+        $this->assertSame(3, $order->copies);
+
         // 5. Buyer cancels active unprinted order
         $cancelRes = $this->postJson('/api/whatsapp/webhook', [
             'from' => '6281777888999',
