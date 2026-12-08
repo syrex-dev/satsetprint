@@ -4,6 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Masuk Operator — Sat Set Print</title>
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
+    <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700|jetbrains-mono:500,600" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -33,16 +36,10 @@
     <div class="w-full max-w-sm">
         <div class="bg-white border border-[#E3E1DA] rounded-2xl p-6 sm:p-7 shadow-[0_12px_32px_-16px_rgba(20,22,25,0.14)] space-y-6">
             <div class="flex items-center gap-3.5">
-                <div class="w-11 h-11 rounded-xl bg-[#141619] text-white flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M6 9V3h12v6"/>
-                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                        <rect x="6" y="14" width="12" height="7" rx="1"/>
-                    </svg>
-                </div>
-                <div>
-                    <h1 class="text-lg font-bold tracking-tight text-[#141619]">Sat Set Print</h1>
-                    <p class="text-xs text-[#575B64]">Meja Kerja Antrean Print &amp; Bot WhatsApp</p>
+                <img src="{{ asset('images/logo.png') }}" alt="Sat Set Print" class="h-11 w-auto object-contain shrink-0">
+                <div class="border-l border-[#E3E1DA] pl-3">
+                    <h1 class="text-sm font-bold tracking-tight text-[#141619]">Portal Operator</h1>
+                    <p class="text-[11px] text-[#575B64]">Antrean Print &amp; Bot WhatsApp</p>
                 </div>
             </div>
 

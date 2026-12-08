@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Antrean Print') — {{ config('app.name', 'Sat Set Print') }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
+    <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700|jetbrains-mono:500,600,700" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -33,17 +36,11 @@
         <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between bg-white border-r border-[#E3E1DA] shrink-0 h-screen sticky top-0">
             <div>
                 <div class="h-16 px-5 border-b border-[#E3E1DA] flex items-center justify-between">
-                    <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3 group">
-                        <span class="w-9 h-9 rounded-lg bg-[#141619] text-white flex items-center justify-center shrink-0 transition group-hover:bg-[#272A30]">
-                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M6 9V3h12v6"/>
-                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                                <rect x="6" y="14" width="12" height="7" rx="1"/>
-                            </svg>
-                        </span>
-                        <span class="leading-tight">
-                            <span class="block font-bold text-sm tracking-tight text-[#141619]">Sat Set Print</span>
-                            <span class="block text-[11px] font-medium text-[#717680]">Meja Operator</span>
+                    <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 group">
+                        <img src="{{ asset('images/logo.png') }}" alt="Sat Set Print" class="h-10 w-auto object-contain shrink-0 transition group-hover:scale-[1.02]">
+                        <span class="leading-tight border-l border-[#E3E1DA] pl-2.5">
+                            <span class="block text-[11px] font-semibold text-[#141619]">Operator</span>
+                            <span class="block text-[10px] font-medium text-[#717680]">Meja Antrean</span>
                         </span>
                     </a>
                 </div>
@@ -138,16 +135,10 @@
         <!-- Mobile Top Bar -->
         <header class="lg:hidden sticky top-0 z-30 h-14 bg-white/95 backdrop-blur border-b border-[#E3E1DA] px-4 flex items-center justify-between">
             <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 min-w-0">
-                <span class="w-8 h-8 rounded-lg bg-[#141619] text-white flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M6 9V3h12v6"/>
-                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                        <rect x="6" y="14" width="12" height="7" rx="1"/>
-                    </svg>
-                </span>
-                <div class="min-w-0 leading-tight">
-                    <span class="block text-sm font-bold text-[#141619] truncate">Sat Set Print</span>
-                    <span class="block text-[10px] font-medium text-[#717680] truncate">@yield('title', 'Operator')</span>
+                <img src="{{ asset('images/logo.png') }}" alt="Sat Set Print" class="h-9 w-auto object-contain shrink-0">
+                <div class="min-w-0 leading-tight border-l border-[#E3E1DA] pl-2.5">
+                    <span class="block text-xs font-bold text-[#141619] truncate">@yield('title', 'Operator')</span>
+                    <span class="block text-[10px] font-medium text-[#717680] truncate">Meja Antrean</span>
                 </div>
             </a>
 

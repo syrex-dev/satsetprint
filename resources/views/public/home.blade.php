@@ -4,6 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $setting->store_name ?: 'Sat Set Print' }} — Lacak Order &amp; Daftar Harga</title>
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
+    <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700|jetbrains-mono:500,600,700" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -26,15 +29,11 @@
     <header class="bg-white border-b border-[#E3E1DA] sticky top-0 z-20">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <a href="{{ route('public.home') }}" class="flex items-center gap-3 min-w-0">
-                <span class="w-9 h-9 rounded-lg bg-[#141619] text-white flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M6 9V3h12v6"/>
-                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                        <rect x="6" y="14" width="12" height="7" rx="1"/>
-                    </svg>
-                </span>
-                <div class="min-w-0 leading-tight">
-                    <span class="block font-bold text-sm sm:text-base tracking-tight text-[#141619] truncate">{{ $setting->store_name ?: 'Sat Set Print' }}</span>
+                <img src="{{ asset('images/logo.png') }}" alt="{{ $setting->store_name ?: 'Sat Set Print' }}"
+                     class="h-11 sm:h-12 w-auto object-contain shrink-0">
+                <div class="hidden sm:block h-6 w-px bg-[#E3E1DA] shrink-0"></div>
+                <div class="hidden sm:block min-w-0 leading-tight">
+                    <span class="block text-[11px] font-semibold text-[#141619] truncate">{{ $setting->store_name ?: 'Sat Set Print' }}</span>
                     <span class="block text-[11px] text-[#575B64] truncate">{{ $setting->business_hours ?: 'Layanan Cetak Dokumen' }}</span>
                 </div>
             </a>
@@ -49,43 +48,53 @@
     <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8">
         <!-- Hero & Order Tracker -->
         <section class="bg-white border border-[#E3E1DA] rounded-2xl p-5 sm:p-8 space-y-6">
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                <div class="space-y-1.5 max-w-xl">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#F8F7F3] border border-[#E3E1DA] text-[11px] font-semibold text-[#4B5058]">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                            <span>Antrean aktif: <strong class="font-mono text-[#141619]">{{ $activeQueueCount }}</strong> order</span>
+            <div class="flex flex-col-reverse md:flex-row md:items-center justify-between gap-6">
+                <div class="space-y-4 max-w-xl">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#F8F7F3] border border-[#E3E1DA] text-[11px] font-semibold text-[#4B5058]">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                <span>Antrean aktif: <strong class="font-mono text-[#141619]">{{ $activeQueueCount }}</strong> order</span>
+                            </div>
+                            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-[11px] font-semibold text-sky-900">
+                                <span>Antar Kampus: Poltekmi &amp; Polman Majalengka</span>
+                            </div>
                         </div>
-                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-[11px] font-semibold text-sky-900">
-                            <span>Antar Kampus: Poltekmi &amp; Polman Majalengka</span>
-                        </div>
+                        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#141619]">
+                            {{ $setting->store_tagline ?: 'Cetak Dokumen Cepat & Rapi via WhatsApp' }}
+                        </h1>
+                        <p class="text-xs sm:text-sm text-[#575B64]">
+                            Kirim file PDF, Word, atau foto ke WhatsApp kami untuk hitung biaya otomatis, atau masukkan kode order untuk memantau progres cetak.
+                        </p>
                     </div>
-                    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#141619]">
-                        {{ $setting->store_tagline ?: 'Cetak Dokumen Cepat & Rapi via WhatsApp' }}
-                    </h1>
-                    <p class="text-xs sm:text-sm text-[#575B64]">
-                        Kirim file PDF, Word, atau foto ke WhatsApp kami untuk hitung biaya otomatis, atau masukkan kode order untuk memantau progres cetak.
-                    </p>
+
+                    <div class="flex flex-col sm:flex-row gap-2.5">
+                        @if ($waNumber !== '')
+                            <a href="https://wa.me/{{ $waNumber }}?text={{ urlencode('Halo, saya mau order print dokumen.') }}" target="_blank"
+                               class="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                                </svg>
+                                <span>Order Print via WhatsApp</span>
+                            </a>
+                        @else
+                            <a href="#wa-setup-notice" onclick="showWaNotice(event)"
+                               class="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                                </svg>
+                                <span>Order Print via WhatsApp</span>
+                            </a>
+                        @endif
+                    </div>
                 </div>
 
-                <div class="flex flex-col sm:flex-row gap-2.5 shrink-0">
-                    @if ($waNumber !== '')
-                        <a href="https://wa.me/{{ $waNumber }}?text={{ urlencode('Halo, saya mau order print dokumen.') }}" target="_blank"
-                           class="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                            </svg>
-                            <span>Order Print via WhatsApp</span>
-                        </a>
-                    @else
-                        <a href="#wa-setup-notice" onclick="showWaNotice(event)"
-                           class="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                            </svg>
-                            <span>Order Print via WhatsApp</span>
-                        </a>
-                    @endif
+                <div class="shrink-0 flex justify-center md:justify-end">
+                    <div class="relative flex items-center justify-center">
+                        <div class="w-40 h-40 sm:w-44 sm:h-44 rounded-full bg-[#F8F7F3] border border-[#E3E1DA] absolute pointer-events-none"></div>
+                        <img src="{{ asset('images/mascot.png') }}" alt="Maskot Sat Set Print"
+                             class="relative w-40 sm:w-44 md:w-48 lg:w-52 h-auto object-contain select-none drop-shadow-[0_10px_18px_rgba(20,22,25,0.12)]">
+                    </div>
                 </div>
             </div>
 
