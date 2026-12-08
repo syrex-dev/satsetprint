@@ -54,7 +54,17 @@ class GeminiAssistantService
         }
 
         try {
-            $res = Http::timeout(10)
+            $generationConfig = [
+                'temperature' => 0.1,
+                'maxOutputTokens' => 128,
+            ];
+            if (str_starts_with($model, 'gemini-3')) {
+                $generationConfig['thinkingConfig'] = ['thinkingLevel' => 'MINIMAL'];
+            }
+
+            $res = Http::connectTimeout(3)
+                ->timeout(8)
+                ->withOptions(['force_ip_resolve' => 'v4'])
                 ->withHeaders([
                     'Content-Type' => 'application/json',
                     'x-goog-api-key' => $apiKey,
@@ -63,10 +73,7 @@ class GeminiAssistantService
                     'contents' => [
                         ['role' => 'user', 'parts' => [['text' => 'Balas tepat dengan: OK']]],
                     ],
-                    'generationConfig' => [
-                        'temperature' => 0.1,
-                        'maxOutputTokens' => 128,
-                    ],
+                    'generationConfig' => $generationConfig,
                 ]);
 
             if ($res->successful()) {
@@ -131,60 +138,90 @@ class GeminiAssistantService
         $systemPrompt = $this->buildSystemPrompt($setting, $session, $customerName, $activeOrder);
         $historyContents = $this->buildHistoryContents($phone, $userMessage);
 
-        try {
-            $response = Http::timeout(9)
-                ->withHeaders([
-                    'Content-Type' => 'application/json',
-                    'x-goog-api-key' => $apiKey,
-                ])
-                ->post(self::ENDPOINT_BASE."/{$model}:generateContent", [
-                    'systemInstruction' => [
-                        'parts' => [['text' => $systemPrompt]],
-                    ],
-                    'contents' => $historyContents,
-                    'generationConfig' => [
-                        'temperature' => 0.35,
-                        'maxOutputTokens' => 800,
-                        'responseMimeType' => 'application/json',
-                        'responseSchema' => $this->responseSchema(),
-                    ],
-                ]);
+        $fallbackModel = $model === 'gemini-3.6-flash' ? 'gemini-3.5-flash-lite' : 'gemini-3.6-flash';
+        $candidates = [$model, $fallbackModel];
 
-            if (! $response->successful()) {
-                Log::warning('[SatSet-Gemini] API error', [
-                    'status' => $response->status(),
-                    'body' => mb_substr($response->body(), 0, 300),
-                ]);
-
-                return null;
+        foreach ($candidates as $idx => $candidateModel) {
+            $genConfig = [
+                'temperature' => 0.35,
+                'maxOutputTokens' => 600,
+                'responseMimeType' => 'application/json',
+                'responseSchema' => $this->responseSchema(),
+            ];
+            if (str_starts_with($candidateModel, 'gemini-3')) {
+                $genConfig['thinkingConfig'] = ['thinkingLevel' => 'MINIMAL'];
             }
 
-            $parts = (array) ($response->json('candidates.0.content.parts') ?? []);
-            $rawText = '';
-            foreach ($parts as $part) {
-                if (! is_array($part) || ! empty($part['thought'])) {
+            try {
+                $response = Http::connectTimeout(2)
+                    ->timeout(4.5)
+                    ->withOptions(['force_ip_resolve' => 'v4'])
+                    ->withHeaders([
+                        'Content-Type' => 'application/json',
+                        'x-goog-api-key' => $apiKey,
+                    ])
+                    ->post(self::ENDPOINT_BASE."/{$candidateModel}:generateContent", [
+                        'systemInstruction' => [
+                            'parts' => [['text' => $systemPrompt]],
+                        ],
+                        'contents' => $historyContents,
+                        'generationConfig' => $genConfig,
+                    ]);
+
+                if (! $response->successful()) {
+                    $status = $response->status();
+                    Log::warning('[SatSet-Gemini] API error', [
+                        'model' => $candidateModel,
+                        'status' => $status,
+                        'body' => mb_substr($response->body(), 0, 300),
+                    ]);
+
+                    if ($idx === 0 && in_array($status, [429, 503], true)) {
+                        continue;
+                    }
+
+                    return null;
+                }
+
+                $parts = (array) ($response->json('candidates.0.content.parts') ?? []);
+                $rawText = '';
+                foreach ($parts as $part) {
+                    if (! is_array($part) || ! empty($part['thought'])) {
+                        continue;
+                    }
+                    if (isset($part['text']) && trim((string) $part['text']) !== '') {
+                        $rawText = trim((string) $part['text']);
+                    }
+                }
+                if ($rawText === '') {
+                    $rawText = (string) ($response->json('candidates.0.content.parts.0.text') ?? '');
+                }
+
+                $parsed = json_decode($rawText, true);
+                if (! is_array($parsed) || empty($parsed['intent'])) {
+                    Log::warning('[SatSet-Gemini] Invalid JSON payload', [
+                        'model' => $candidateModel,
+                        'raw' => mb_substr($rawText, 0, 300),
+                    ]);
+
+                    return null;
+                }
+
+                return $this->sanitizeResponse($parsed);
+            } catch (Throwable $e) {
+                Log::warning('[SatSet-Gemini] Request failed: '.$e->getMessage(), [
+                    'model' => $candidateModel,
+                ]);
+
+                if ($idx === 0) {
                     continue;
                 }
-                if (isset($part['text']) && trim((string) $part['text']) !== '') {
-                    $rawText = trim((string) $part['text']);
-                }
-            }
-            if ($rawText === '') {
-                $rawText = (string) ($response->json('candidates.0.content.parts.0.text') ?? '');
-            }
-            $parsed = json_decode($rawText, true);
-            if (! is_array($parsed) || empty($parsed['intent'])) {
-                Log::warning('[SatSet-Gemini] Invalid JSON payload', ['raw' => mb_substr($rawText, 0, 300)]);
 
                 return null;
             }
-
-            return $this->sanitizeResponse($parsed);
-        } catch (Throwable $e) {
-            Log::warning('[SatSet-Gemini] Request failed: '.$e->getMessage());
-
-            return null;
         }
+
+        return null;
     }
 
     protected function buildSystemPrompt(

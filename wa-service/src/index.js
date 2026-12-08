@@ -186,6 +186,9 @@ async function startWhatsApp() {
             continue;
           }
 
+          // Show typing indicator immediately while backend processes / calls AI
+          sock.sendPresenceUpdate('composing', remoteJid).catch(() => {});
+
           let webhookRes;
 
           if (hasMedia) {
@@ -244,12 +247,11 @@ async function startWhatsApp() {
           const replyImageUrl = responseData?.reply_image_url;
 
           if (replyText && typeof replyText === 'string' && replyText.trim() !== '') {
-            await sock.sendPresenceUpdate('composing', remoteJid);
-            await new Promise((r) => setTimeout(r, 900));
-
             const sentMsg = await sock.sendMessage(remoteJid, { text: replyText });
             trackBotMessage(sentMsg);
             await sock.sendPresenceUpdate('available', remoteJid);
+          } else {
+            sock.sendPresenceUpdate('available', remoteJid).catch(() => {});
           }
 
           if (replyImageUrl && typeof replyImageUrl === 'string') {
