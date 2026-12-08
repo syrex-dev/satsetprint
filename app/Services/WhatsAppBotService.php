@@ -164,32 +164,35 @@ class WhatsAppBotService
 
         $storeName = $setting->store_name ?: 'Sat Set Print';
         $priceFormatted = 'Rp '.number_format($order->effectivePrice(), 0, ',', '.');
-
+        $hours = $setting->operationalHoursLabel();
         $mapsUrl = $setting->mapsLink();
-        $readyLine = $order->pickup_method === 'DELIVERY'
-            ? "Kabar baik {$order->customer_name}! Cetakan untuk order *#{$order->order_code}* sudah *SELESAI & SIAP DIANTAR* ke *{$order->campusLabel()}*.\n"
-                .($order->delivery_address ? "- Titik Temu / Catatan: {$order->delivery_address}\n" : '')
-            : "Kabar baik {$order->customer_name}! Cetakan untuk order *#{$order->order_code}* sudah *SELESAI & SIAP DIAMBIL*.\n"
-                .($setting->store_address ? "- Alamat Ambil: {$setting->store_address}\n" : '')
-                .($mapsUrl ? "- Lokasi Maps: {$mapsUrl}\n" : '');
+
+        $readyDetails = $order->pickup_method === 'DELIVERY'
+            ? "Halo {$order->customer_name}, cetakan *#{$order->order_code}* sudah selesai dan siap diantar.\n\n"
+                ."Total: *{$priceFormatted}* ({$order->payment_status->label()})\n"
+                ."Tujuan: *{$order->campusLabel()}*"
+                .($order->delivery_address ? "\nTitik temu: {$order->delivery_address}" : '')
+            : "Halo {$order->customer_name}, cetakan *#{$order->order_code}* sudah selesai dan siap diambil.\n\n"
+                ."Total: *{$priceFormatted}* ({$order->payment_status->label()})\n"
+                .($setting->store_address ? "\nLokasi: {$setting->store_address}" : '')
+                .($hours !== '' ? "\nJam buka: {$hours}" : '')
+                .($mapsUrl ? "\nMaps: {$mapsUrl}" : '');
 
         $message = match ($order->status) {
             OrderStatus::QUEUED => "*[{$storeName} - ANTREAN CETAK]*\n\n"
-                ."Halo {$order->customer_name}, order *#{$order->order_code}* telah dikonfirmasi dan masuk *Antrean Print*.\n"
-                ."- Total: {$priceFormatted} ({$order->total_pages} hal, {$order->copies}x)\n"
-                .($order->pickup_method === 'DELIVERY' ? "- Pengantaran: {$order->campusLabel()}\n" : '')
-                .'Kami akan kabari lagi begitu proses cetak dimulai/selesai.',
+                ."Halo {$order->customer_name}, order *#{$order->order_code}* sudah masuk antrean print.\n\n"
+                ."Total: *{$priceFormatted}* ({$order->total_pages} hal, {$order->copies}x)"
+                .($order->pickup_method === 'DELIVERY' ? "\nPengantaran: {$order->campusLabel()}" : '')
+                ."\n\nKami kabari lagi begitu cetakan siap ya.",
             OrderStatus::PRINTING => "*[{$storeName} - SEDANG DIPRINT]*\n\n"
-                ."Order *#{$order->order_code}* saat ini sedang dalam proses cetak. Mohon ditunggu sebentar ya.",
+                ."Order *#{$order->order_code}* sedang diproses cetak. Mohon ditunggu sebentar ya.",
             OrderStatus::READY => '*['.$storeName.' - '.($order->pickup_method === 'DELIVERY' ? 'SIAP DIANTAR' : 'SIAP DIAMBIL')."]*\n\n"
-                .$readyLine
-                ."- Total: *{$priceFormatted}* ({$order->payment_status->label()})\n"
-                .($setting->business_hours ? "- Jam Operasional: {$setting->business_hours}\n" : ''),
+                .$readyDetails,
             OrderStatus::COMPLETED => "*[{$storeName} - SELESAI]*\n\n"
-                ."Terima kasih sudah mencetak di *{$storeName}*! Order *#{$order->order_code}* telah selesai.",
+                ."Terima kasih {$order->customer_name}! Order *#{$order->order_code}* telah selesai.",
             OrderStatus::CANCELLED => "*[{$storeName} - DIBATALKAN]*\n\n"
                 ."Order *#{$order->order_code}* dibatalkan."
-                .($order->admin_note ? "\nCatatan: {$order->admin_note}" : ''),
+                .($order->admin_note ? "\n\nCatatan: {$order->admin_note}" : ''),
             default => null,
         };
 
@@ -330,9 +333,9 @@ class WhatsAppBotService
                 $cleanFrom,
                 $session->active_order_id,
                 "*[ORDER PRINT {$storeName}]*\n\n"
-                ."Silakan langsung *kirim file dokumen* (PDF / DOCX / JPG / PNG) Anda di chat ini.\n"
-                ."Bot otomatis membaca jumlah halaman dan menghitung estimasi biayanya.\n\n"
-                .'_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._'
+                ."Silakan langsung kirim file dokumen (*PDF / DOCX / JPG / PNG*) di chat ini.\n"
+                ."Halaman dan estimasi biaya otomatis dihitung.\n\n"
+                .'_Ketik *0* atau *MENU* untuk kembali ke menu utama._'
             );
         }
 
@@ -471,20 +474,20 @@ class WhatsAppBotService
 
         $pageNote = $counted['estimated'] ? "{$counted['pages']} hal (estimasi)" : "{$counted['pages']} halaman";
 
+        $fileSummary = $fileCount > 1
+            ? "File: *{$originalName}* ({$pageNote})\nTotal sementara: {$fileCount} file ({$calc['total_pages']} hal)"
+            : "File: *{$originalName}* ({$pageNote})";
+
         return $this->reply(
             $phone,
             $order->id,
-            "*[FILE DITERIMA - #{$order->order_code}]*\n\n"
-            ."- File: *{$originalName}*\n"
-            ."- Terdeteksi: *{$pageNote}*\n"
-            ."- Total saat ini: {$fileCount} file ({$calc['total_pages']} halaman)\n\n"
-            ."Jika masih ada file lain, silakan langsung kirim lagi.\n"
-            ."Jika sudah lengkap, ketik pilihan cetak:\n"
-            ."- *BW A4 1* (Hitam Putih A4, 1x, ambil di toko)\n"
-            ."- *WARNA A4 2 JILID* (Warna A4, 2 rangkap, jilid lakban)\n"
-            ."- *BW A4 1 ANTAR POLTEKMI - Gedung A* (Antar Politeknik Mardira Indonesia)\n"
-            ."- *WARNA A4 1 ANTAR POLMAN - Lobby* (Antar Polman Majalengka)\n"
-            .'- Atau ketik *LANJUT* untuk cetak standar (Hitam Putih A4, 1x).'
+            "*[FILE DITERIMA • #{$order->order_code}]*\n\n"
+            ."{$fileSummary}\n\n"
+            ."Mau cetak seperti apa? Balas singkat saja:\n"
+            ."• *LANJUT* (standar: Hitam Putih A4, 1x)\n"
+            ."• *Warna A4 2x jilid*\n"
+            ."• Tambah *antar Poltekmi / Polman + lokasi* jika perlu diantar\n\n"
+            .'_Masih ada file lain? Kirim lagi sebelum membalas pilihan di atas._'
         );
     }
 
@@ -616,11 +619,11 @@ class WhatsAppBotService
 
         $paymentText = $setting->formattedPaymentText();
         $paymentNote = $paymentText !== ''
-            ? "\n*Pembayaran:*\n{$paymentText}\n_(Kirim foto bukti transfer di chat ini, atau bayar saat ambil/antar)_"
-            : "\nPembayaran dapat dilakukan saat ambil/antar atau kirim foto bukti transfer di chat ini.";
+            ? "\n\n{$paymentText}\n_Kirim foto bukti transfer di sini, atau bayar saat ambil/antar._"
+            : "\n\nBayar saat ambil/antar, atau kirim foto bukti transfer di chat ini.";
 
         $deliveryPrompt = $needsDeliveryDetail
-            ? "\n\n*Info Pengantaran:*\nBalas pesan ini dengan kampus tujuan (*Poltekmi* / *Polman Majalengka*) dan titik temu (misal: _Poltekmi - Pos Satpam_)."
+            ? "\n\n*Info Antar:* Balas dengan nama kampus (*Poltekmi* / *Polman*) dan titik temu (contoh: _Poltekmi - Pos Satpam_)."
             : '';
 
         $feeNote = ($pickupMethod === 'DELIVERY' && $calc['delivery_fee'] > 0)
@@ -630,22 +633,21 @@ class WhatsAppBotService
         $extra = [];
         if ($setting->qris_image_path) {
             $extra['reply_image_url'] = asset('storage/'.$setting->qris_image_path);
-            $extra['reply_image_caption'] = "QRIS Pembayaran {$storeName} (#{$order->order_code}) — {$priceFormatted}";
+            $extra['reply_image_caption'] = "QRIS {$storeName} (#{$order->order_code}) — {$priceFormatted}";
         }
 
         return $this->reply(
             $phone,
             $order->id,
-            "*[RINGKASAN ORDER #{$order->order_code}]*\n\n"
-            ."• File: {$order->files()->count()} dokumen ({$calc['total_pages']} halaman".($hasEstimatedPages ? ' estimasi' : '').")\n"
-            ."• Cetak: *{$order->colorLabel()} {$paperSize}* ({$copies} rangkap)\n"
-            ."• Finishing: {$order->bindingLabel()}\n"
-            ."• Pengambilan: {$deliveryLine}\n"
-            ."• Estimasi Total: *{$priceFormatted}*{$feeNote}\n"
+            "*[RINGKASAN ORDER • #{$order->order_code}]*\n\n"
+            ."{$order->files()->count()} dokumen ({$calc['total_pages']} hal".($hasEstimatedPages ? ' estimasi' : '').")\n"
+            ."Cetak: *{$order->colorLabel()} {$paperSize}* ({$copies}x) • {$order->bindingLabel()}\n"
+            ."Pengambilan: {$deliveryLine}\n\n"
+            ."Estimasi Total: *{$priceFormatted}*{$feeNote}"
             .$paymentNote
             .$deliveryPrompt."\n\n"
-            ."Order Anda sudah masuk ke antrean admin *{$storeName}*. Ketik *CEK* kapan saja untuk memantau status cetak.\n"
-            .'_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._',
+            ."Order masuk ke antrean *{$storeName}*.\n"
+            .'_Ketik *CEK* untuk pantau status, atau *0* / *MENU*._',
             $extra
         );
     }
@@ -722,9 +724,9 @@ class WhatsAppBotService
         return $this->reply(
             $phone,
             $order->id,
-            "Siap {$name}, tujuan antar order *#{$order->order_code}* dicatat ke *{$order->campusLabel()}* ({$finalAddress}).\n"
-            ."Total estimasi: *{$priceFormatted}*.\n\n"
-            .'Silakan kirim foto bukti transfer jika ingin bayar non-tunai, atau ketik *CEK* untuk memantau status.'
+            "Siap {$name}, tujuan antar *#{$order->order_code}* dicatat ke *{$order->campusLabel()}* ({$finalAddress}).\n\n"
+            ."Estimasi Total: *{$priceFormatted}*\n\n"
+            .'Kirim foto bukti transfer jika bayar non-tunai, atau ketik *CEK* untuk pantau status.'
         );
     }
 
@@ -750,9 +752,9 @@ class WhatsAppBotService
             return $this->reply(
                 $phone,
                 null,
-                "Halo {$name}, belum ada order print aktif atas nomor ini.\n\n"
-                ."Kirimkan file dokumen (PDF/DOCX/gambar) langsung di chat ini untuk mulai order.\n\n"
-                .'_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._'
+                "Halo {$name}, belum ada order aktif untuk nomor ini.\n\n"
+                ."Kirim file (PDF / DOCX / foto) langsung di chat ini untuk mulai order.\n\n"
+                .'_Ketik *0* atau *MENU* untuk kembali._'
             );
         }
 
@@ -764,9 +766,9 @@ class WhatsAppBotService
         foreach ($orders as $idx => $order) {
             $num = $idx + 1;
             $price = 'Rp '.number_format($order->effectivePrice(), 0, ',', '.');
-            $lines[] = "*{$num}. #{$order->order_code}* — *{$order->status->label()}*\n   {$order->colorLabel()} {$order->paper_size} ({$order->total_pages} hal x{$order->copies}) • {$price}";
+            $lines[] = "*{$num}. #{$order->order_code}* — *{$order->status->label()}*\n{$order->colorLabel()} {$order->paper_size} ({$order->total_pages} hal, {$order->copies}x) • {$price}\n";
         }
-        $lines[] = "\n_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._";
+        $lines[] = '_Ketik *0* atau *MENU* untuk kembali._';
 
         return $this->reply($phone, $orders->first()->id, implode("\n", $lines));
     }
@@ -799,29 +801,29 @@ class WhatsAppBotService
 
         if ($unpaidOrder) {
             $totalFormatted = 'Rp '.number_format($unpaidOrder->effectivePrice(), 0, ',', '.');
-            $lines[] = "Tagihan Order *#{$unpaidOrder->order_code}*: *{$totalFormatted}* ({$unpaidOrder->payment_status->label()})";
+            $lines[] = "Tagihan *#{$unpaidOrder->order_code}*: *{$totalFormatted}* ({$unpaidOrder->payment_status->label()})";
         } else {
-            $lines[] = "Halo {$name}, berikut informasi pembayaran di *{$storeName}*:";
+            $lines[] = "Halo {$name}, berikut info pembayaran *{$storeName}*:";
         }
 
         $paymentText = $setting->formattedPaymentText();
         if ($paymentText !== '') {
             $lines[] = "\n{$paymentText}";
         } else {
-            $lines[] = "\nPembayaran dapat dilakukan tunai saat ambil/antar atau minta nomor rekening ke admin.";
+            $lines[] = "\nBisa bayar tunai saat ambil/antar atau minta rekening ke admin.";
         }
 
         $extra = [];
         if ($setting->qris_image_path) {
-            $lines[] = "\n*QRIS:* Gambar QRIS dikirim bersama pesan ini (atau lihat di ".url('/').').';
+            $lines[] = "\n*QRIS:* Terlampir bersama pesan ini.";
             $extra['reply_image_url'] = asset('storage/'.$setting->qris_image_path);
             $extra['reply_image_caption'] = $unpaidOrder
-                ? "QRIS Pembayaran {$storeName} (#{$unpaidOrder->order_code}) — Rp ".number_format($unpaidOrder->effectivePrice(), 0, ',', '.')
-                : "QRIS Pembayaran {$storeName}";
+                ? "QRIS {$storeName} (#{$unpaidOrder->order_code}) — Rp ".number_format($unpaidOrder->effectivePrice(), 0, ',', '.')
+                : "QRIS {$storeName}";
         }
 
-        $lines[] = "\nSetelah transfer, silakan *kirim foto bukti transfer* langsung di chat ini agar admin segera memverifikasi.";
-        $lines[] = '_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._';
+        $lines[] = "\nSetelah bayar, kirim *foto bukti transfer* di chat ini ya.";
+        $lines[] = '_Ketik *0* atau *MENU* untuk kembali._';
 
         return $this->reply($phone, $unpaidOrder?->id, implode("\n", $lines), $extra);
     }
@@ -839,15 +841,14 @@ class WhatsAppBotService
 
         $mapsUrl = $setting->mapsLink();
 
-        return "*[STATUS ORDER #{$order->order_code}]*\n\n"
-            ."• Status: *{$order->status->label()}*\n"
-            .($queuePosition > 0 ? "• Posisi Antrean: *#{$queuePosition}*\n" : '')
-            ."• Cetak: {$order->colorLabel()} {$order->paper_size} ({$order->total_pages} hal x{$order->copies})\n"
-            ."• Finishing: {$order->bindingLabel()}\n"
-            ."• Total: *{$price}* ({$order->payment_status->label()})\n"
-            .($order->status === OrderStatus::READY && $setting->store_address ? "\nAmbil di: {$setting->store_address}\n" : '')
-            .($order->status === OrderStatus::READY && $order->pickup_method !== 'DELIVERY' && $mapsUrl ? "Maps: {$mapsUrl}\n" : '')
-            ."\nKetik *CHAT ADMIN* jika ada perubahan, atau ketik *0* / *MENU* untuk kembali ke menu utama.";
+        return "*[STATUS ORDER • #{$order->order_code}]*\n\n"
+            ."Status: *{$order->status->label()}*"
+            .($queuePosition > 0 ? " (Antrean #{$queuePosition})" : '')."\n"
+            ."Rincian: {$order->colorLabel()} {$order->paper_size} • {$order->total_pages} hal ({$order->copies}x) • {$order->bindingLabel()}\n"
+            ."Total: *{$price}* ({$order->payment_status->label()})"
+            .($order->status === OrderStatus::READY && $setting->store_address ? "\n\nLokasi ambil: {$setting->store_address}" : '')
+            .($order->status === OrderStatus::READY && $order->pickup_method !== 'DELIVERY' && $mapsUrl ? "\nMaps: {$mapsUrl}" : '')
+            ."\n\n_Ketik *CHAT ADMIN* jika ada perubahan, atau *0* / *MENU* untuk kembali._";
     }
 
     protected function getTariffListText(string $storeName, Setting $setting): string
@@ -856,54 +857,59 @@ class WhatsAppBotService
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
-        $lines = ["*[DAFTAR HARGA {$storeName}]*\n"];
+
+        $categoryLabels = [
+            'PRINT' => '*Cetak & Foto*',
+            'FINISHING' => '*Finishing & Jilid*',
+            'DELIVERY' => '*Antar Kampus*',
+        ];
+
+        $lines = ["*[DAFTAR HARGA {$storeName}]*"];
+        $prevCategory = null;
 
         foreach ($tariffs as $tariff) {
+            if ($tariff->category !== $prevCategory) {
+                $lines[] = '';
+                if (isset($categoryLabels[$tariff->category])) {
+                    $lines[] = $categoryLabels[$tariff->category];
+                }
+                $prevCategory = $tariff->category;
+            }
+
             $price = ($tariff->price === 0 && $tariff->category === 'DELIVERY')
                 ? 'GRATIS'
                 : 'Rp '.number_format($tariff->price, 0, ',', '.').'/'.$tariff->unit_label;
             $lines[] = "• {$tariff->name}: *{$price}*";
         }
 
-        if ($setting->business_hours) {
-            $lines[] = "\nJam Buka: {$setting->business_hours}";
-        }
-        $lines[] = "\nTersedia antar ke kampus *Poltekmi* & *Polman Majalengka*!";
-        $lines[] = 'Langsung kirim file dokumen Anda di sini untuk hitung total otomatis.';
-        $lines[] = "\n_Ketik *0* atau *MENU* untuk kembali ke daftar menu utama._";
+        $hours = $setting->operationalHoursLabel();
+        $lines[] = '';
+        $lines[] = "Jam buka: {$hours}";
+        $lines[] = 'Langsung kirim file di chat ini untuk hitung estimasi otomatis.';
+        $lines[] = "\n_Ketik *0* atau *MENU* untuk kembali._";
 
         return implode("\n", $lines);
     }
 
     protected function getMainMenuText(string $name, string $storeName, Setting $setting): string
     {
-        $hours = $setting->business_hours ?: '07.00 - 21.00 WIB';
+        $hours = $setting->operationalHoursLabel();
 
-        return "*Halo {$name}!*\n"
-            ."Selamat datang di *{$storeName}* ({$hours}).\n\n"
-            ."Mau ngeprint sat set? Pilih layanan atau langsung kirim filenya:\n\n"
+        return "Halo *{$name}*! Selamat datang di *{$storeName}* ({$hours}).\n\n"
+            ."Langsung kirim file *PDF / DOCX / foto* di chat ini, atau pilih menu:\n\n"
             ."*[1] Kirim File & Order Print*\n"
-            ."Ketik *1* atau langsung kirim file PDF / DOCX / foto di chat ini.\n"
-            ."_Bisa ambil di toko atau antar ke Kampus Poltekmi & Polman Majalengka._\n\n"
             ."*[2] Cek Daftar Harga*\n"
-            ."Ketik *2* atau *HARGA*\n\n"
             ."*[3] Cek Status Antrean*\n"
-            ."Ketik *3* atau *CEK*\n\n"
             ."*[4] Pembayaran & Konfirmasi Transfer*\n"
-            ."Ketik *4* atau *BAYAR* untuk lihat rekening & kirim bukti bayar\n\n"
-            ."*[5] Chat dengan Admin*\n"
-            .'Ketik *5* atau *CHAT ADMIN* untuk langsung terhubung dengan admin.';
+            ."*[5] Chat dengan Admin*\n\n"
+            .'_Balas angka *1–5*, atau ketik *HARGA*, *CEK*, *BAYAR*, *ADMIN*._';
     }
 
     protected function getFallbackText(string $name, string $storeName): string
     {
-        return "Halo {$name}, pesan Anda diterima di *{$storeName}*.\n\n"
-            ."• Langsung kirim *file PDF / dokumen / foto* untuk mulai order print\n"
-            ."• Ketik *2* atau *HARGA* untuk lihat tarif cetak\n"
-            ."• Ketik *3* atau *CEK* untuk cek status antrean order Anda\n"
-            ."• Ketik *4* atau *BAYAR* untuk info pembayaran & kirim bukti transfer\n"
-            ."• Ketik *5* atau *CHAT ADMIN* untuk bicara langsung dengan admin\n"
-            .'• Ketik *0* atau *MENU* untuk tampilkan menu utama';
+        return "Halo {$name}, ada yang bisa dibantu di *{$storeName}*?\n\n"
+            ."Langsung kirim *file PDF / DOCX / foto* untuk order print.\n"
+            .'Atau ketik *MENU* (daftar menu), *HARGA*, *CEK*, *BAYAR*, atau *ADMIN*.';
     }
 
     protected function startHumanHandoffFlow(WaChatSession $session, string $phone, string $name, string $text, string $storeName): array
@@ -986,7 +992,7 @@ class WhatsAppBotService
     protected function reply(string $phone, ?int $orderId, string $text, array $extra = []): array
     {
         $closedBanner = Setting::current()->closedBannerForBot();
-        $finalText = $closedBanner ? "{$closedBanner}\n\n──────────────────\n\n{$text}" : $text;
+        $finalText = $closedBanner ? "{$closedBanner}\n\n{$text}" : $text;
 
         ChatLog::create([
             'phone' => $phone,

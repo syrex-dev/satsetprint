@@ -129,11 +129,10 @@ class Setting extends Model
         }
 
         $statusHeadline = $this->is_force_closed
-            ? '⚠️ *INFO: TOKO SEDANG TUTUP SEMENTARA*'
-            : '⏳ *INFO: CHAT MASUK DI LUAR JAM OPERASIONAL*';
+            ? '⚠️ *TOKO SEDANG TUTUP SEMENTARA*'
+            : '⏳ *CHAT MASUK DI LUAR JAM OPERASIONAL*';
 
-        return "{$statusHeadline}\n"
-            ."Jam buka: *{$this->operationalHoursLabel()}*\n"
+        return "{$statusHeadline} (Buka {$this->operationalHoursLabel()})\n"
             ."_{$this->closedNoticeText()}_";
     }
 
