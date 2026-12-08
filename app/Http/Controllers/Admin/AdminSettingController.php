@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Services\AdminAlertService;
+use App\Services\GeminiAssistantService;
 use App\Services\WhatsAppBotService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +21,7 @@ class AdminSettingController extends Controller
             'setting' => Setting::current(),
             'webhookUrl' => url('/api/whatsapp/webhook'),
             'daemonUrl' => config('satset.whatsapp.daemon_url'),
+            'geminiModels' => GeminiAssistantService::availableModels(),
         ]);
     }
 
@@ -46,6 +48,10 @@ class AdminSettingController extends Controller
             'payment_methods.*.account_name' => ['nullable', 'string', 'max:80'],
             'telegram_chat_id' => ['nullable', 'string', 'max:255'],
             'telegram_bot_token' => ['nullable', 'string', 'max:255'],
+            'ai_enabled' => ['nullable', 'boolean'],
+            'gemini_api_key' => ['nullable', 'string', 'max:255'],
+            'remove_gemini_key' => ['nullable', 'boolean'],
+            'gemini_model' => ['nullable', 'string', 'in:'.implode(',', array_keys(GeminiAssistantService::availableModels()))],
             'qris_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'remove_qris' => ['nullable', 'boolean'],
         ]);
@@ -101,6 +107,8 @@ class AdminSettingController extends Controller
             'whatsapp_auto_reply' => $request->boolean('whatsapp_auto_reply'),
             'whatsapp_status_notify' => $request->boolean('whatsapp_status_notify'),
             'telegram_notify_active' => $request->boolean('telegram_notify_active'),
+            'ai_enabled' => $request->boolean('ai_enabled'),
+            'gemini_model' => $validated['gemini_model'] ?? ($setting->gemini_model ?: 'gemini-2.5-flash'),
         ];
 
         if ($request->boolean('remove_qris') && $setting->qris_image_path) {
@@ -118,6 +126,15 @@ class AdminSettingController extends Controller
         $rawToken = trim((string) ($validated['telegram_bot_token'] ?? ''));
         if ($rawToken !== '' && ! str_contains($rawToken, '•')) {
             $data['telegram_bot_token'] = $rawToken;
+        }
+
+        if ($request->boolean('remove_gemini_key')) {
+            $data['gemini_api_key'] = null;
+        } else {
+            $rawGeminiKey = trim((string) ($validated['gemini_api_key'] ?? ''));
+            if ($rawGeminiKey !== '' && ! str_contains($rawGeminiKey, '•')) {
+                $data['gemini_api_key'] = $rawGeminiKey;
+            }
         }
 
         $setting->update($data);
@@ -170,6 +187,21 @@ class AdminSettingController extends Controller
         $res = $alert->sendTest(
             overrideToken: $validated['telegram_bot_token'] ?? null,
             overrideChatId: $validated['telegram_chat_id'] ?? null,
+        );
+
+        return response()->json($res, ! empty($res['ok']) ? 200 : 400);
+    }
+
+    public function geminiTest(Request $request, GeminiAssistantService $gemini): JsonResponse
+    {
+        $validated = $request->validate([
+            'gemini_api_key' => ['nullable', 'string', 'max:255'],
+            'gemini_model' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $res = $gemini->testConnection(
+            overrideKey: $validated['gemini_api_key'] ?? null,
+            overrideModel: $validated['gemini_model'] ?? null,
         );
 
         return response()->json($res, ! empty($res['ok']) ? 200 : 400);

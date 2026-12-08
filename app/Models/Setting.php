@@ -29,6 +29,9 @@ class Setting extends Model
         'telegram_bot_token',
         'telegram_chat_id',
         'telegram_notify_active',
+        'ai_enabled',
+        'gemini_api_key',
+        'gemini_model',
     ];
 
     protected function casts(): array
@@ -42,7 +45,31 @@ class Setting extends Model
             'payment_methods' => 'array',
             'telegram_bot_token' => 'encrypted',
             'telegram_notify_active' => 'boolean',
+            'ai_enabled' => 'boolean',
+            'gemini_api_key' => 'encrypted',
         ];
+    }
+
+    public function resolvedGeminiApiKey(): string
+    {
+        $dbKey = trim((string) ($this->gemini_api_key ?? ''));
+        if ($dbKey !== '') {
+            return $dbKey;
+        }
+
+        return trim((string) config('satset.gemini.api_key', ''));
+    }
+
+    public function resolvedGeminiModel(): string
+    {
+        $model = trim((string) ($this->gemini_model ?: config('satset.gemini.model', 'gemini-2.5-flash')));
+
+        return $model !== '' ? $model : 'gemini-2.5-flash';
+    }
+
+    public function hasGeminiEnabled(): bool
+    {
+        return (bool) $this->ai_enabled && $this->resolvedGeminiApiKey() !== '';
     }
 
     public static function current(): self

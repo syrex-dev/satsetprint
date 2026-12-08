@@ -65,6 +65,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/settings/whatsapp/qr', [AdminSettingController::class, 'whatsappQr'])->name('settings.whatsapp.qr');
     Route::post('/settings/whatsapp/logout', [AdminSettingController::class, 'whatsappLogout'])->name('settings.whatsapp.logout');
     Route::post('/settings/whatsapp/test', [AdminSettingController::class, 'whatsappTest'])->name('settings.whatsapp.test');
+    Route::post('/settings/gemini/test', [AdminSettingController::class, 'geminiTest'])->name('settings.gemini.test');
     Route::post('/settings/telegram/test', [AdminSettingController::class, 'telegramTest'])->name('settings.telegram.test');
 
     Route::get('/account', [AdminAccountController::class, 'edit'])->name('account.edit');

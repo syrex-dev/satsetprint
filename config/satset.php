@@ -14,4 +14,9 @@ return [
     'upload' => [
         'max_file_size_mb' => (int) env('SATSET_MAX_FILE_SIZE_MB', 25),
     ],
+
+    'gemini' => [
+        'api_key' => env('GEMINI_API_KEY', ''),
+        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+    ],
 ];

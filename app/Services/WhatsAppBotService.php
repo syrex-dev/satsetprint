@@ -29,6 +29,7 @@ class WhatsAppBotService
         protected PdfPageCounterService $pageCounter,
         protected PriceCalculatorService $priceCalculator,
         protected AdminAlertService $adminAlert,
+        protected GeminiAssistantService $gemini,
     ) {
         $this->daemonUrl = rtrim((string) config('satset.whatsapp.daemon_url', 'http://127.0.0.1:3200'), '/');
     }
@@ -339,7 +340,41 @@ class WhatsAppBotService
             );
         }
 
-        // 5. If waiting for delivery campus / meeting point details
+        if (in_array($stripped, ['0', 'kembali', 'menu utama', 'daftar menu', 'menu', 'help', '/start', '/menu', 'start'], true)) {
+            return $this->reply($cleanFrom, $session->active_order_id, $this->getMainMenuText($name, $storeName, $setting));
+        }
+
+        // Exact short single-token greetings without extra question -> instant main menu
+        if ($this->isExactShortGreeting($stripped) && ! ($session->activeOrder && in_array($session->state, ['AWAITING_OPTIONS', 'AWAITING_DELIVERY_LOCATION'], true))) {
+            return $this->reply($cleanFrom, $session->active_order_id, $this->getMainMenuText($name, $storeName, $setting));
+        }
+
+        // Fast deterministic exit for explicit "LANJUT" or "BATAL"
+        if ($session->state === 'AWAITING_OPTIONS' && $stripped === 'lanjut' && $session->activeOrder && $session->activeOrder->status === OrderStatus::DRAFT) {
+            return $this->applyPrintOptions($session, $session->activeOrder, $cleanFrom, $name, $text, $storeName, $setting, false);
+        }
+
+        if ($session->activeOrder && in_array($session->activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) && $this->isCancelOrderIntent($lowerText)) {
+            return $this->cancelActiveOrder($session, $session->activeOrder, $cleanFrom, $name);
+        }
+
+        // 5. Gemini Cloud AI Assistant (if enabled) -> natural conversation + strict workflow intent dispatch
+        if ($setting->hasGeminiEnabled()) {
+            $aiResult = $this->gemini->interpretAndReply(
+                $setting,
+                $session,
+                $name,
+                $cleanFrom,
+                $text,
+                $session->activeOrder
+            );
+
+            if ($aiResult !== null) {
+                return $this->dispatchGeminiResult($aiResult, $session, $cleanFrom, $name, $text, $storeName, $setting);
+            }
+        }
+
+        // 6. Rule-based fallback: waiting for delivery campus / meeting point details
         if ($session->state === 'AWAITING_DELIVERY_LOCATION' && $session->activeOrder) {
             if (! $this->isGreeting($lowerText, $stripped)) {
                 if ($this->isCancelOrderIntent($lowerText)) {
@@ -354,7 +389,7 @@ class WhatsAppBotService
             }
         }
 
-        // 6. If waiting for print options on active DRAFT or PENDING_CONFIRMATION order (revision mode)
+        // 7. Rule-based fallback: waiting for print options on active DRAFT or PENDING_CONFIRMATION order
         if ($session->state === 'AWAITING_OPTIONS' && $session->activeOrder && in_array($session->activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true)) {
             if (! $this->isGreeting($lowerText, $stripped)) {
                 return $this->applyPrintOptions(
@@ -370,7 +405,7 @@ class WhatsAppBotService
             }
         }
 
-        // 7. Allow buyer to revise, clarify, or cancel an active PENDING_CONFIRMATION order before printing
+        // 8. Rule-based fallback: allow buyer to revise, clarify, or cancel an active PENDING_CONFIRMATION order
         if ($session->activeOrder && ! $this->isGreeting($lowerText, $stripped)) {
             $activeOrder = $session->activeOrder;
 
@@ -407,13 +442,13 @@ class WhatsAppBotService
             }
         }
 
-        // 6. Greetings / Menu
+        // 9. Greetings / Menu
         if ($this->isGreeting($lowerText, $stripped)) {
             return $this->reply($cleanFrom, $session->active_order_id, $this->getMainMenuText($name, $storeName, $setting));
         }
 
-        // 7. Fallback
-        return $this->reply($cleanFrom, $session->active_order_id, $this->getFallbackText($name, $storeName));
+        // 10. Context-aware Fallback
+        return $this->reply($cleanFrom, $session->active_order_id, $this->getFallbackText($name, $storeName, $session));
     }
 
     protected function handleMediaUpload(
@@ -728,6 +763,98 @@ class WhatsAppBotService
             $deliveryAddress = $order->delivery_address;
         }
 
+        return $this->persistAndSummarizePrintOptions(
+            $session,
+            $order,
+            $phone,
+            $name,
+            $text,
+            $storeName,
+            $setting,
+            $paperSize,
+            $colorMode,
+            $copies,
+            $bindingType,
+            $pickupMethod,
+            $deliveryCampus,
+            $deliveryAddress,
+            $isRevision
+        );
+    }
+
+    /**
+     * Apply AI-extracted structured options when Gemini handles natural phrasing.
+     *
+     * @param  array<string, mixed>  $aiOptions
+     */
+    protected function applyStructuredPrintOptions(
+        WaChatSession $session,
+        PrintOrder $order,
+        string $phone,
+        string $name,
+        string $rawText,
+        string $storeName,
+        Setting $setting,
+        array $aiOptions,
+        bool $isRevision,
+    ): array {
+        $colorMode = (string) ($aiOptions['color_code'] ?? '') ?: ($isRevision ? ($order->color_mode ?: 'BW') : 'BW');
+        $paperSize = (string) ($aiOptions['paper_code'] ?? '') ?: ($isRevision ? ($order->paper_size ?: 'A4') : 'A4');
+        $bindingType = (string) ($aiOptions['binding_code'] ?? '') ?: ($isRevision ? ($order->binding_type ?: 'NONE') : 'NONE');
+        $copies = isset($aiOptions['copies']) && is_int($aiOptions['copies'])
+            ? max(1, $aiOptions['copies'])
+            : ($isRevision ? max(1, (int) $order->copies) : 1);
+
+        $pickupMethod = $isRevision ? ($order->pickup_method ?: 'PICKUP') : 'PICKUP';
+        $deliveryCampus = $isRevision ? $order->delivery_campus : null;
+        $deliveryAddress = $isRevision ? $order->delivery_address : null;
+
+        if (($aiOptions['pickup_method'] ?? null) === 'PICKUP') {
+            $pickupMethod = 'PICKUP';
+            $deliveryCampus = null;
+            $deliveryAddress = null;
+        } elseif (($aiOptions['pickup_method'] ?? null) === 'DELIVERY' || ! empty($aiOptions['delivery_campus']) || ! empty($aiOptions['delivery_address'])) {
+            $pickupMethod = 'DELIVERY';
+            $deliveryCampus = (string) ($aiOptions['delivery_campus'] ?? '') ?: ($deliveryCampus ?: 'OTHER');
+            $deliveryAddress = (string) ($aiOptions['delivery_address'] ?? '') ?: $deliveryAddress;
+        }
+
+        return $this->persistAndSummarizePrintOptions(
+            $session,
+            $order,
+            $phone,
+            $name,
+            $rawText,
+            $storeName,
+            $setting,
+            $paperSize,
+            $colorMode,
+            $copies,
+            $bindingType,
+            $pickupMethod,
+            $deliveryCampus,
+            $deliveryAddress,
+            $isRevision
+        );
+    }
+
+    protected function persistAndSummarizePrintOptions(
+        WaChatSession $session,
+        PrintOrder $order,
+        string $phone,
+        string $name,
+        string $text,
+        string $storeName,
+        Setting $setting,
+        string $paperSize,
+        string $colorMode,
+        int $copies,
+        string $bindingType,
+        string $pickupMethod,
+        ?string $deliveryCampus,
+        ?string $deliveryAddress,
+        bool $isRevision,
+    ): array {
         $notePrefix = $isRevision ? 'Revisi buyer' : 'Instruksi buyer';
 
         $order->update([
@@ -808,6 +935,99 @@ class WhatsAppBotService
             .'_Ketik *CEK* untuk pantau status, atau *0* / *MENU*._',
             $extra
         );
+    }
+
+    /**
+     * Dispatch structured Gemini intent safely into Laravel's verified workflow engine.
+     *
+     * @param  array{intent: string, options: array<string, mixed>, reply_text: string}  $ai
+     */
+    protected function dispatchGeminiResult(
+        array $ai,
+        WaChatSession $session,
+        string $phone,
+        string $name,
+        string $rawText,
+        string $storeName,
+        Setting $setting,
+    ): array {
+        $intent = $ai['intent'];
+        $options = $ai['options'];
+        $replyText = $ai['reply_text'];
+        $activeOrder = $session->activeOrder;
+
+        return match ($intent) {
+            'MENU' => $this->reply($phone, $session->active_order_id, $this->getMainMenuText($name, $storeName, $setting)),
+            'PRICE_LIST' => $this->reply($phone, $session->active_order_id, $this->getTariffListText($storeName, $setting)),
+            'CHECK_STATUS' => $this->lookupLatestOrdersByPhone($phone, $name, $storeName, $setting),
+            'PAYMENT_INFO' => $this->replyPaymentInstructions($session, $phone, $name, $storeName, $setting),
+            'HUMAN_ADMIN' => $this->startHumanHandoffFlow($session, $phone, $name, $rawText, $storeName),
+            'CANCEL_ORDER' => match (true) {
+                $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => $this->cancelActiveOrder($session, $activeOrder, $phone, $name),
+                $activeOrder && in_array($activeOrder->status, [OrderStatus::QUEUED, OrderStatus::PRINTING, OrderStatus::READY], true) => $this->reply(
+                    $phone,
+                    $activeOrder->id,
+                    "Order *#{$activeOrder->order_code}* saat ini sudah berstatus *{$activeOrder->status->label()}*.\n\n"
+                    .'Untuk pembatalan mendadak, silakan ketik *ADMIN* agar langsung dibantu operator.'
+                ),
+                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+            },
+            'ASK_REVISION_HELP' => match (true) {
+                $activeOrder && $activeOrder->status === OrderStatus::PENDING_CONFIRMATION => tap(
+                    $this->reply(
+                        $phone,
+                        $activeOrder->id,
+                        "*[UBAH PILIHAN • #{$activeOrder->order_code}]*\n\n"
+                        ."Silakan ketik perubahan yang diinginkan (misal: *Warna F4 2x jilid*, *Tambah jilid spiral*, atau *Ambil di toko*).\n\n"
+                        .'_Ketik *BATAL* jika ingin membatalkan order ini._'
+                    ),
+                    fn () => $session->update(['state' => 'AWAITING_OPTIONS'])
+                ),
+                $activeOrder && in_array($activeOrder->status, [OrderStatus::QUEUED, OrderStatus::PRINTING, OrderStatus::READY], true) => $this->reply(
+                    $phone,
+                    $activeOrder->id,
+                    "Order *#{$activeOrder->order_code}* saat ini sudah berstatus *{$activeOrder->status->label()}*.\n\n"
+                    .'Silakan ketik *ADMIN* untuk koordinasi perubahan dengan operator.'
+                ),
+                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+            },
+            'SET_DELIVERY' => match (true) {
+                $session->state === 'AWAITING_DELIVERY_LOCATION' && $activeOrder && ($options['pickup_method'] ?? null) !== 'PICKUP' => $this->applyDeliveryLocation($session, $activeOrder, $phone, $name, $rawText),
+                $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => $this->applyStructuredPrintOptions(
+                    $session,
+                    $activeOrder,
+                    $phone,
+                    $name,
+                    $rawText,
+                    $storeName,
+                    $setting,
+                    $options,
+                    $activeOrder->status !== OrderStatus::DRAFT
+                ),
+                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+            },
+            'APPLY_OPTIONS', 'REVISE_ORDER' => match (true) {
+                $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => $this->applyStructuredPrintOptions(
+                    $session,
+                    $activeOrder,
+                    $phone,
+                    $name,
+                    $rawText,
+                    $storeName,
+                    $setting,
+                    $options,
+                    $activeOrder->status !== OrderStatus::DRAFT
+                ),
+                $activeOrder && in_array($activeOrder->status, [OrderStatus::QUEUED, OrderStatus::PRINTING, OrderStatus::READY], true) => $this->reply(
+                    $phone,
+                    $activeOrder->id,
+                    "Order *#{$activeOrder->order_code}* saat ini sudah berstatus *{$activeOrder->status->label()}*.\n\n"
+                    .'Silakan ketik *ADMIN* jika ingin mengubah detail order ini.'
+                ),
+                default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+            },
+            default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session)),
+        };
     }
 
     protected function hasDeliveryIntent(string $lowerText): bool
@@ -1073,8 +1293,21 @@ class WhatsAppBotService
             .'_Balas angka *1–5*, atau ketik *HARGA*, *CEK*, *BAYAR*, *ADMIN*._';
     }
 
-    protected function getFallbackText(string $name, string $storeName): string
+    protected function getFallbackText(string $name, string $storeName, ?WaChatSession $session = null): string
     {
+        if ($session?->state === 'AWAITING_OPTIONS' && $session->activeOrder && $session->activeOrder->status === OrderStatus::DRAFT) {
+            return "Halo {$name}, file untuk order *#{$session->activeOrder->order_code}* sudah siap dipilih.\n\n"
+                ."Balas saja mau cetak seperti apa (contoh: *Warna A4 2x jilid*, atau *LANJUT* untuk standar Hitam Putih A4 1x).\n"
+                .'_Ketik *BATAL* untuk batal, atau *ADMIN* jika butuh bantuan._';
+        }
+
+        if ($session?->state === 'AWAITING_PAYMENT_PROOF' && $session->activeOrder && $session->activeOrder->status === OrderStatus::PENDING_CONFIRMATION) {
+            return "Halo {$name}, order *#{$session->activeOrder->order_code}* saat ini sedang aktif.\n\n"
+                ."• Kirim *foto bukti transfer* jika sudah membayar\n"
+                ."• Tulis perubahan jika ada yang salah (contoh: *tambah jilid*, *ganti F4*, *2 rangkap*)\n"
+                .'• Ketik *CEK* untuk status, *BATAL* untuk membatalkan, atau *ADMIN*.';
+        }
+
         return "Halo {$name}, ada yang bisa dibantu di *{$storeName}*?\n\n"
             ."Langsung kirim *file PDF / DOCX / foto* untuk order print.\n"
             .'Atau ketik *MENU* (daftar menu), *HARGA*, *CEK*, *BAYAR*, atau *ADMIN*.';
@@ -1147,9 +1380,19 @@ class WhatsAppBotService
         );
     }
 
+    protected function isExactShortGreeting(string $stripped): bool
+    {
+        return in_array($stripped, [
+            '0', 'kembali', 'menu utama', 'daftar menu',
+            'halo', 'hi', 'hai', 'p', 'tes', 'test',
+            'menu', 'help', '/start', '/menu', 'start',
+            'assalamualaikum', 'pagi', 'siang', 'sore', 'malam',
+        ], true);
+    }
+
     protected function isGreeting(string $lowerText, string $stripped): bool
     {
-        return in_array($stripped, ['0', 'kembali', 'menu utama', 'daftar menu', 'halo', 'hi', 'hai', 'p', 'tes', 'test', 'menu', 'help', '/start', '/menu', 'start', 'assalamualaikum', 'pagi', 'siang', 'sore', 'malam'], true)
+        return $this->isExactShortGreeting($stripped)
             || str_starts_with($lowerText, 'halo')
             || str_starts_with($lowerText, 'hai')
             || str_starts_with($lowerText, '/start')

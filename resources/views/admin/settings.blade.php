@@ -291,6 +291,61 @@
                 </label>
             </div>
 
+            <!-- Gemini Cloud AI Assistant Settings -->
+            <div class="pt-4 border-t border-[#EFECE5] space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <span class="block text-sm font-bold text-[#141619]">Asisten AI Pintar (Google Gemini API)</span>
+                        <p class="text-[11px] text-[#575B64] mt-0.5">Membuat balasan Bot WA lebih hidup &amp; luwes membaca bahasa sehari-hari sambil tetap patuh pada alur order, tarif resmi, dan fallback otomatis jika API tidak aktif.</p>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border self-start sm:self-auto shrink-0 {{ $setting->hasGeminiEnabled() ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-[#F8F7F3] text-[#575B64] border-[#DBD8CE]' }}">
+                        <span class="w-1.5 h-1.5 rounded-full {{ $setting->hasGeminiEnabled() ? 'bg-emerald-500' : 'bg-[#8F949C]' }}"></span>
+                        <span>{{ $setting->hasGeminiEnabled() ? 'AI Aktif' : ($setting->resolvedGeminiApiKey() !== '' ? 'Key Tersimpan (Nonaktif)' : 'Mode Aturan Baku') }}</span>
+                    </span>
+                </div>
+
+                <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] cursor-pointer select-none">
+                    <div>
+                        <span class="block font-semibold text-[#141619]">Aktifkan Otak AI Gemini pada Bot WhatsApp</span>
+                        <span class="block text-[10px] text-[#717680]">Berjalan lewat Cloud API Google (aman, terenkripsi di server, dan tidak membebani RAM VPS).</span>
+                    </div>
+                    <input type="checkbox" name="ai_enabled" value="1" @checked($setting->ai_enabled)
+                           class="w-4 h-4 rounded border-[#DBD8CE] text-[#141619] focus:ring-[#141619] shrink-0">
+                </label>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="gemini_api_key" class="block font-semibold text-[#141619] mb-1.5">Gemini API Key (dari Google AI Studio)</label>
+                        <input id="gemini_api_key" type="password" name="gemini_api_key" autocomplete="new-password"
+                               placeholder="{{ $setting->gemini_api_key ? '•••••••• (Tersimpan terenkripsi)' : 'AIzaSy...' }}"
+                               class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+                        @if ($setting->gemini_api_key)
+                            <label class="inline-flex items-center gap-1.5 mt-1.5 text-[11px] text-rose-700 cursor-pointer select-none">
+                                <input type="checkbox" name="remove_gemini_key" value="1" class="rounded border-[#DBD8CE] text-rose-600 focus:ring-rose-500">
+                                <span>Hapus API key tersimpan</span>
+                            </label>
+                        @endif
+                    </div>
+                    <div>
+                        <label for="gemini_model" class="block font-semibold text-[#141619] mb-1.5">Model Gemini</label>
+                        <select id="gemini_model" name="gemini_model"
+                                class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+                            @foreach ($geminiModels as $modelId => $modelLabel)
+                                <option value="{{ $modelId }}" @selected(old('gemini_model', $setting->resolvedGeminiModel()) === $modelId)>{{ $modelLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <button type="button" id="btn-test-gemini"
+                            class="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] font-semibold text-[#141619] cursor-pointer transition self-start sm:self-auto">
+                        Tes Koneksi Gemini
+                    </button>
+                    <span id="gemini-test-result" class="text-[11px] text-[#575B64]">Bisa langsung dites dengan API key yang baru diketik atau yang sudah tersimpan.</span>
+                </div>
+            </div>
+
             <!-- Test Send WA -->
             <div class="pt-3 border-t border-[#EFECE5] space-y-2">
                 <span class="block font-semibold text-[#141619]">Uji Coba Kirim Pesan WhatsApp</span>
@@ -560,6 +615,51 @@
             if (resultEl) resultEl.textContent = '';
             if (typeof window.satsetToast === 'function') {
                 window.satsetToast('Tidak dapat terhubung ke server.', 'error', 'Tes WhatsApp Gagal');
+            }
+        }
+    });
+
+    document.getElementById('btn-test-gemini')?.addEventListener('click', async () => {
+        const keyInput = document.getElementById('gemini_api_key');
+        const modelSelect = document.getElementById('gemini_model');
+        const resultEl = document.getElementById('gemini-test-result');
+        if (resultEl) {
+            resultEl.textContent = 'Menguji koneksi ke Gemini API...';
+            resultEl.className = 'text-[11px] text-[#575B64]';
+        }
+        try {
+            const res = await fetch('{{ route('admin.settings.gemini.test', [], false) }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({
+                    gemini_api_key: keyInput?.value.trim() || '',
+                    gemini_model: modelSelect?.value || ''
+                })
+            });
+            const data = await res.json();
+            if (resultEl) resultEl.textContent = data.message || '';
+            if (res.ok && data.ok) {
+                if (resultEl) resultEl.className = 'text-[11px] text-emerald-700 font-semibold';
+                if (typeof window.satsetToast === 'function') {
+                    window.satsetToast(data.message || 'Koneksi Gemini berhasil.', 'success', 'Tes Gemini Berhasil');
+                }
+            } else {
+                if (resultEl) resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+                if (typeof window.satsetToast === 'function') {
+                    window.satsetToast(data.message || 'Gagal terhubung ke Gemini.', 'error', 'Tes Gemini Gagal');
+                }
+            }
+        } catch {
+            if (resultEl) {
+                resultEl.textContent = 'Tidak dapat terhubung ke server.';
+                resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+            }
+            if (typeof window.satsetToast === 'function') {
+                window.satsetToast('Tidak dapat terhubung ke server.', 'error', 'Tes Gemini Gagal');
             }
         }
     });

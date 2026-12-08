@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Models\PrintOrder;
 use App\Models\PrintTariff;
 use App\Models\Setting;
+use App\Models\User;
 use App\Models\WaChatSession;
 use Carbon\Carbon;
 use Database\Seeders\PrintTariffSeeder;
@@ -416,5 +417,120 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertStringContainsString('telah dibatalkan', $cancelRes->json('reply'));
 
         $this->assertSame(OrderStatus::CANCELLED, $order->fresh()->status);
+    }
+
+    public function test_gemini_ai_handles_natural_workflow_questions_revisions_and_falls_back_gracefully(): void
+    {
+        $admin = User::factory()->create();
+
+        // 1. Admin saves Gemini API settings -> encrypted in DB and masked in HTML
+        $this->actingAs($admin)->post('/admin/settings', [
+            'active_tab' => 'whatsapp',
+            'store_name' => 'Sat Set Print Test',
+            'whatsapp_auto_reply' => '1',
+            'whatsapp_status_notify' => '1',
+            'ai_enabled' => '1',
+            'gemini_api_key' => 'AIzaSyTestSecretKey12345',
+            'gemini_model' => 'gemini-2.5-flash',
+        ])->assertRedirect();
+
+        $freshSetting = Setting::current()->fresh();
+        $this->assertTrue($freshSetting->ai_enabled);
+        $this->assertSame('AIzaSyTestSecretKey12345', $freshSetting->resolvedGeminiApiKey());
+
+        // Plaintext API key must never appear in HTML response
+        $this->actingAs($admin)->get('/admin/settings?tab=whatsapp')
+            ->assertStatus(200)
+            ->assertDontSee('AIzaSyTestSecretKey12345')
+            ->assertSee('AI Aktif');
+
+        // 2. Test natural greeting + question routed via Gemini + natural revision execution + fallback on 500
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'parts' => [[
+                                'text' => json_encode([
+                                    'intent' => 'GENERAL_CHAT',
+                                    'options' => [],
+                                    'reply_text' => 'Halo Dewi! Ada dong, cetak F4 Warna tersedia Rp 1.500/lembar. Kirim saja filenya di chat ini ya.',
+                                ]),
+                            ]],
+                        ],
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'parts' => [[
+                                'text' => json_encode([
+                                    'intent' => 'REVISE_ORDER',
+                                    'options' => [
+                                        'color_code' => null,
+                                        'paper_code' => 'F4',
+                                        'binding_code' => 'SPIRAL',
+                                        'copies' => 2,
+                                        'pickup_method' => null,
+                                        'delivery_campus' => null,
+                                        'delivery_address' => null,
+                                    ],
+                                    'reply_text' => 'Siap, saya ubah jadi F4 2 rangkap jilid spiral ya.',
+                                ]),
+                            ]],
+                        ],
+                    ]],
+                ], 200)
+                ->push(['error' => ['message' => 'Rate limited']], 500)
+                ->push(['candidates' => [['content' => ['parts' => [['text' => 'OK']]]]]], 200),
+            'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        // Multi-word greeting + question ("Halo min, kertas F4 warna ada?") goes to Gemini, not menu dump
+        $qaRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'Halo min, kertas F4 warna ada gak?',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('cetak F4 Warna tersedia', $qaRes->json('reply'));
+
+        // Upload PDF + initial options (BW A4 1x)
+        $pdf = UploadedFile::fake()->createWithContent('modul.pdf', $this->sampleTwoPagePdf());
+        $this->post('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'BW A4 1',
+            'media_type' => 'document',
+            'media' => $pdf,
+        ])->assertStatus(200);
+
+        // Natural revision message parsed by Gemini -> Laravel updates DB + recalculates exact official price
+        $revRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'min tolong jadikan folio 2 rangkap sekalian jilid spiral dong',
+        ])->assertStatus(200);
+
+        $this->assertStringContainsString('RINGKASAN ORDER DIPERBARUI', $revRes->json('reply'));
+        $order = PrintOrder::where('customer_phone', '6281666777888')->firstOrFail();
+        $this->assertSame('BW', $order->color_mode); // Preserved from initial choice
+        $this->assertSame('F4', $order->paper_size);
+        $this->assertSame(2, $order->copies);
+        $this->assertSame('SPIRAL', $order->binding_type);
+
+        // If Gemini errors (HTTP 500), fallback rule-based engine still handles "dengan jilid lakban"
+        $fallbackRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281666777888',
+            'name' => 'Dewi',
+            'message' => 'pakai jilid lakban aja',
+        ])->assertStatus(200);
+
+        $this->assertStringContainsString('RINGKASAN ORDER DIPERBARUI', $fallbackRes->json('reply'));
+        $this->assertSame('LAKBAN', $order->fresh()->binding_type);
+
+        // 3. Test Admin Gemini Connection button endpoint
+        $this->actingAs($admin)->postJson('/admin/settings/gemini/test', [
+            'gemini_model' => 'gemini-2.5-flash',
+        ])->assertStatus(200)->assertJson(['ok' => true]);
     }
 }
