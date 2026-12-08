@@ -333,4 +333,88 @@ class WhatsAppPrintBotTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_buyer_sees_all_available_options_and_can_revise_or_cancel_after_confirmation(): void
+    {
+        $pdf = UploadedFile::fake()->createWithContent('laporan.pdf', $this->sampleTwoPagePdf());
+
+        // 1. Upload file without options -> shows full available categories + free-text guidance
+        $uploadRes = $this->post('/api/whatsapp/webhook', [
+            'from' => '6281777888999',
+            'name' => 'Rudi',
+            'message' => '',
+            'media_type' => 'document',
+            'media' => $pdf,
+        ])->assertStatus(200);
+
+        $uploadReply = $uploadRes->json('reply');
+        $this->assertStringContainsString('Pilihan yang tersedia:', $uploadReply);
+        $this->assertStringContainsString('A4, F4 / Folio, A3', $uploadReply);
+        $this->assertStringContainsString('Silakan balas bebas sesuai keinginanmu', $uploadReply);
+
+        // 2. Initial choice: "warna a4 1 rangkap" -> 2 * 1000? Wait, COLOR_A4 price = 1500 -> 2*1500 = 3000
+        $firstChoice = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281777888999',
+            'name' => 'Rudi',
+            'message' => 'warna a4 1 rangkap',
+        ])->assertStatus(200);
+
+        $firstReply = $firstChoice->json('reply');
+        $this->assertStringContainsString('RINGKASAN ORDER', $firstReply);
+        $this->assertStringContainsString('Ada yang keliru atau mau diubah?', $firstReply);
+
+        $order = PrintOrder::where('customer_phone', '6281777888999')->firstOrFail();
+        $this->assertSame('COLOR', $order->color_mode);
+        $this->assertSame('A4', $order->paper_size);
+        $this->assertSame(1, $order->copies);
+        $this->assertSame('NONE', $order->binding_type);
+
+        // 3. Buyer realizes binding is missing and replies "dengan jilid"
+        // Must preserve COLOR, A4, 1 copy while updating binding -> LAKBAN and recalculating price
+        $reviseBinding = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281777888999',
+            'name' => 'Rudi',
+            'message' => 'dengan jilid',
+        ])->assertStatus(200);
+
+        $reviseReply = $reviseBinding->json('reply');
+        $this->assertStringContainsString('RINGKASAN ORDER DIPERBARUI', $reviseReply);
+        $order->refresh();
+        $this->assertSame('COLOR', $order->color_mode);
+        $this->assertSame('A4', $order->paper_size);
+        $this->assertSame(1, $order->copies);
+        $this->assertSame('LAKBAN', $order->binding_type);
+        $this->assertSame(6000, $order->estimated_price); // 2 * 1500 + 3000 jilid lakban
+
+        // 4. Buyer sends pure revision intent ("salah pilih") -> bot asks what to change
+        $askRevision = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281777888999',
+            'name' => 'Rudi',
+            'message' => 'salah pilih',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('UBAH PILIHAN', $askRevision->json('reply'));
+
+        // Follow up with "f4 2 rangkap" -> keeps COLOR & LAKBAN
+        $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281777888999',
+            'name' => 'Rudi',
+            'message' => 'f4 2 rangkap',
+        ])->assertStatus(200);
+
+        $order->refresh();
+        $this->assertSame('COLOR', $order->color_mode);
+        $this->assertSame('F4', $order->paper_size);
+        $this->assertSame(2, $order->copies);
+        $this->assertSame('LAKBAN', $order->binding_type);
+
+        // 5. Buyer cancels active unprinted order
+        $cancelRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281777888999',
+            'name' => 'Rudi',
+            'message' => 'batal',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('telah dibatalkan', $cancelRes->json('reply'));
+
+        $this->assertSame(OrderStatus::CANCELLED, $order->fresh()->status);
+    }
 }
