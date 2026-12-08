@@ -734,8 +734,8 @@ class WhatsAppBotService
             ."• Finishing: {$bindingsText}\n"
             ."• Pengambilan: {$deliveryOptionLine}\n\n"
             ."Mau cetak seperti apa? *Silakan balas bebas sesuai keinginanmu.*\n"
-            ."_(Contoh: *\"Warna F4 2x jilid spiral\"*, *\"BW A4 1x antar Poltekmi - Pos Satpam\"*, atau ketik *LANJUT* untuk standar Hitam Putih A4 1x)_\n\n"
-            .'_Masih ada file lain? Kirim lagi sebelum membalas pilihan di atas._'
+            ."_(Boleh balas santai seperti ngobrol biasa — *Asisten AI* paham tanpa harus pakai format/shortcut kaku. Contoh: *\"Warna F4 2x jilid spiral\"*, *\"BW A4 1x antar Poltekmi - Pos Satpam\"*, atau ketik *LANJUT* untuk standar Hitam Putih A4 1x)_\n\n"
+            .'_Masih ada file lain? Kirim lagi sebelum membalas, atau ketik *ADMIN* jika butuh operator._'
         );
     }
 
@@ -1658,13 +1658,15 @@ class WhatsAppBotService
         $hours = $setting->operationalHoursLabel();
 
         return "Halo *{$name}*! Selamat datang di *{$storeName}* ({$hours}).\n\n"
-            ."Langsung kirim file *PDF / DOCX / foto* di chat ini, atau pilih menu:\n\n"
+            ."Perkenalkan, saya *Asisten AI {$storeName}* 🤖 yang bertugas membantu melayani pemesanan print Anda (bukan admin manusia langsung).\n"
+            ."Gak perlu terpaku shortcut — ngobrol santai pakai bahasa sehari-hari (Indonesia/Sunda) juga langsung saya pahami kok!\n\n"
+            ."Langsung kirim file *PDF / DOCX / foto* di chat ini, tanya apa saja bebas, atau pilih menu cepat:\n\n"
             ."*[1] Kirim File & Order Print*\n"
             ."*[2] Cek Daftar Harga*\n"
             ."*[3] Cek Status Antrean*\n"
             ."*[4] Pembayaran & Konfirmasi Transfer*\n"
-            ."*[5] Chat dengan Admin*\n\n"
-            .'_Balas angka *1–5*, atau ketik *HARGA*, *CEK*, *BAYAR*, *ADMIN*._';
+            ."*[5] Chat dengan Admin (Operator Manusia)*\n\n"
+            .'_Balas angka *1–5*, ketik *HARGA*, *CEK*, *BAYAR*, atau *ADMIN* kapan saja untuk bicara dengan operator._';
     }
 
     protected function getFallbackText(string $name, string $storeName, ?WaChatSession $session = null, string $incomingText = ''): string
@@ -1731,9 +1733,10 @@ class WhatsAppBotService
                 .'• Ketik *CEK* untuk status, *BATAL* untuk batal, atau *ADMIN*.';
         }
 
-        return "Halo Kak {$firstName}, ada yang bisa dibantu di *{$storeName}*?\n\n"
-            ."Langsung kirim *file PDF / DOCX / foto* di chat ini untuk order print, atau tanya apa saja bebas.\n"
-            .'_Shortcut cepat: *MENU*, *HARGA*, *CEK*, *BAYAR*, atau *ADMIN*._';
+        return "Halo Kak {$firstName}! Saya *Asisten AI {$storeName}* 🤖 yang bertugas melayani pesanan print Anda (bukan admin manusia langsung).\n\n"
+            ."Gak perlu terpaku shortcut — ngobrol santai pakai bahasa sehari-hari juga langsung saya pahami kok.\n\n"
+            ."Langsung kirim *file PDF / DOCX / foto* di chat ini untuk order print, tanya apa saja bebas, atau ketik *ADMIN* kapan saja kalau butuh operator manusia.\n"
+            .'_Menu cepat: *MENU*, *HARGA*, *CEK*, *BAYAR*, atau *ADMIN*._';
     }
 
     protected function startHumanHandoffFlow(WaChatSession $session, string $phone, string $name, string $text, string $storeName): array

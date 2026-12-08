@@ -63,6 +63,9 @@ class WhatsAppPrintBotTest extends TestCase
         ]);
 
         $menu->assertStatus(200);
+        $this->assertStringContainsString('Asisten AI', $menu->json('reply'));
+        $this->assertStringContainsString('bukan admin manusia langsung', $menu->json('reply'));
+        $this->assertStringContainsString('ngobrol santai', $menu->json('reply'));
         $this->assertStringContainsString('[1] Kirim File & Order Print', $menu->json('reply'));
         $this->assertStringContainsString('[4] Pembayaran & Konfirmasi Transfer', $menu->json('reply'));
         $this->assertStringContainsString('[5] Chat dengan Admin', $menu->json('reply'));
