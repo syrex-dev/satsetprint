@@ -676,4 +676,33 @@ class AdminDashboardTest extends TestCase
             strpos($waReply, 'Print Warna A4')
         );
     }
+
+    public function test_admin_can_customize_operational_hours_schedule_and_force_closed_notice(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)->get('/admin/settings')
+            ->assertStatus(200)
+            ->assertSee('Jadwal Buka')
+            ->assertSee('Jam Buka (WIB)')
+            ->assertSee('Jam Tutup (WIB)');
+
+        $this->actingAs($admin)->post('/admin/settings', [
+            'store_name' => 'Sat Set Print',
+            'business_hours' => '07.00 - 21.00 WIB',
+            'open_time' => '08:00',
+            'close_time' => '20:00',
+            'open_days' => [1, 2, 3, 4, 5, 6],
+            'is_force_closed' => 1,
+            'closed_notice' => 'Admin sedang keluar sebentar, order masuk antrean jam 08.00.',
+        ])->assertRedirect();
+
+        $setting = Setting::current()->fresh();
+        $this->assertSame('08:00', $setting->open_time);
+        $this->assertSame('20:00', $setting->close_time);
+        $this->assertSame([1, 2, 3, 4, 5, 6], $setting->open_days);
+        $this->assertSame('08.00 - 20.00 WIB', $setting->business_hours);
+        $this->assertTrue($setting->is_force_closed);
+        $this->assertFalse($setting->isStoreOpen());
+    }
 }

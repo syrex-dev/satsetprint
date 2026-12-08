@@ -72,12 +72,23 @@ class AdminSettingController extends Controller
         }
 
         $setting = Setting::current();
+        $openTime = $validated['open_time'] ?? ($setting->open_time ?: '07:00');
+        $closeTime = $validated['close_time'] ?? ($setting->close_time ?: '21:00');
+        $rawHoursLabel = trim((string) ($validated['business_hours'] ?? ''));
+        $previousDefaultLabel = str_replace(':', '.', (string) ($setting->open_time ?: '07:00'))
+            .' - '.str_replace(':', '.', (string) ($setting->close_time ?: '21:00')).' WIB';
+        $syncedLabel = str_replace(':', '.', $openTime).' - '.str_replace(':', '.', $closeTime).' WIB';
+
+        $businessHoursLabel = ($rawHoursLabel === '' || $rawHoursLabel === $previousDefaultLabel)
+            ? $syncedLabel
+            : $rawHoursLabel;
+
         $data = [
             'store_name' => $validated['store_name'],
             'store_tagline' => $validated['store_tagline'] ?? null,
-            'business_hours' => $validated['business_hours'] ?? null,
-            'open_time' => $validated['open_time'] ?? ($setting->open_time ?: '07:00'),
-            'close_time' => $validated['close_time'] ?? ($setting->close_time ?: '21:00'),
+            'business_hours' => $businessHoursLabel,
+            'open_time' => $openTime,
+            'close_time' => $closeTime,
             'open_days' => $openDays,
             'is_force_closed' => $request->boolean('is_force_closed'),
             'closed_notice' => $validated['closed_notice'] ?? null,

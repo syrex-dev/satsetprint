@@ -53,7 +53,7 @@
                 <div class="hidden sm:block h-6 w-px bg-[#E3E1DA] shrink-0"></div>
                 <div class="hidden sm:block min-w-0 leading-tight">
                     <span class="block text-[11px] font-semibold text-[#141619] truncate">{{ $setting->store_name ?: 'Sat Set Print' }}</span>
-                    <span class="block text-[11px] text-[#575B64] truncate">{{ $setting->business_hours ?: 'Layanan Cetak Dokumen' }}</span>
+                    <span class="block text-[11px] text-[#575B64] truncate">{{ $setting->operationalHoursLabel() }}</span>
                 </div>
             </a>
 

@@ -165,12 +165,19 @@
                            class="w-full min-h-[40px] px-3 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
                 </div>
                 <div class="sm:col-span-6">
-                    <span class="block font-semibold text-[#141619] mb-1.5">Hari Operasional</span>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="block font-semibold text-[#141619]">Hari Operasional</span>
+                        <div class="flex items-center gap-1.5 text-[10px]">
+                            <button type="button" data-day-preset="1,2,3,4,5,6,7" class="px-2 py-0.5 rounded bg-[#EFEDE6] hover:bg-[#E3E1DA] font-semibold text-[#141619] cursor-pointer">Setiap Hari</button>
+                            <button type="button" data-day-preset="1,2,3,4,5,6" class="px-2 py-0.5 rounded bg-[#EFEDE6] hover:bg-[#E3E1DA] font-semibold text-[#141619] cursor-pointer">Sen–Sab</button>
+                            <button type="button" data-day-preset="1,2,3,4,5" class="px-2 py-0.5 rounded bg-[#EFEDE6] hover:bg-[#E3E1DA] font-semibold text-[#141619] cursor-pointer">Sen–Jum</button>
+                        </div>
+                    </div>
                     <div class="flex flex-wrap gap-1.5">
                         @foreach ([1 => 'Sen', 2 => 'Sel', 3 => 'Rab', 4 => 'Kam', 5 => 'Jum', 6 => 'Sab', 7 => 'Min'] as $dNum => $dLabel)
                             <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[11px] font-semibold text-[#141619] cursor-pointer select-none">
                                 <input type="checkbox" name="open_days[]" value="{{ $dNum }}" @checked(in_array($dNum, $selectedDays, true))
-                                       class="w-3.5 h-3.5 rounded border-[#DBD8CE] text-[#141619] focus:ring-[#141619]">
+                                       class="open-day-checkbox w-3.5 h-3.5 rounded border-[#DBD8CE] text-[#141619] focus:ring-[#141619]">
                                 <span>{{ $dLabel }}</span>
                             </label>
                         @endforeach
@@ -565,6 +572,31 @@ async function copySettingValue(text, btn) {
         if (typeof window.initSatSetSelects === 'function') {
             window.initSatSetSelects();
         }
+    });
+
+    // Auto-sync business_hours display text when Jam Buka/Tutup change & handle day presets
+    const openTimeEl = document.getElementById('open_time');
+    const closeTimeEl = document.getElementById('close_time');
+    const hoursTextEl = document.getElementById('business_hours');
+    const standardHoursPattern = /^\d{2}\.\d{2}\s*-\s*\d{2}\.\d{2}\s*WIB$/i;
+
+    function syncHoursLabel() {
+        if (!openTimeEl || !closeTimeEl || !hoursTextEl) return;
+        const val = hoursTextEl.value.trim();
+        if (val === '' || standardHoursPattern.test(val)) {
+            hoursTextEl.value = `${openTimeEl.value.replace(':', '.')} - ${closeTimeEl.value.replace(':', '.')} WIB`;
+        }
+    }
+    openTimeEl?.addEventListener('change', syncHoursLabel);
+    closeTimeEl?.addEventListener('change', syncHoursLabel);
+
+    document.querySelectorAll('[data-day-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const set = new Set(btn.dataset.dayPreset.split(','));
+            document.querySelectorAll('.open-day-checkbox').forEach((cb) => {
+                cb.checked = set.has(cb.value);
+            });
+        });
     });
 })();
 </script>
