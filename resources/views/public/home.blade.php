@@ -443,8 +443,12 @@
 
         @php
             $paymentMethods = $setting->paymentMethodsList();
-            $hasTransfers = ! empty($paymentMethods) || ! empty($setting->bank_account_info);
+            $pmCount = count($paymentMethods);
+            $hasTransfers = $pmCount > 0 || ! empty($setting->bank_account_info);
             $hasQris = ! empty($setting->qris_image_path);
+            $pmGridCols = $hasQris
+                ? ($pmCount <= 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2')
+                : ($pmCount <= 1 ? 'grid-cols-1 max-w-md' : ($pmCount === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'));
         @endphp
         @if ($hasTransfers || $hasQris)
             <!-- Payment Methods Section -->
@@ -454,53 +458,64 @@
                     <span class="text-[11px] text-[#575B64]">Transfer Bank / m-Banking, E-Wallet, dan QRIS resmi toko</span>
                 </div>
 
-                <div class="p-5 grid grid-cols-1 {{ $hasTransfers && $hasQris ? 'lg:grid-cols-12' : '' }} gap-6 items-stretch">
+                <div class="p-5 grid grid-cols-1 {{ $hasTransfers && $hasQris ? 'lg:grid-cols-12' : '' }} gap-5 items-start">
                     @if ($hasTransfers)
-                        <div class="{{ $hasQris ? 'lg:col-span-7' : '' }} flex flex-col justify-between gap-4">
-                            @if (! empty($paymentMethods))
-                                <div class="grid grid-cols-1 {{ $hasQris ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3' }} gap-3">
-                                    @foreach ($paymentMethods as $pm)
-                                        <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex items-center justify-between gap-2.5">
-                                            <div class="min-w-0">
-                                                <div class="flex items-center gap-1.5">
-                                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ $pm['type'] === 'EWALLET' ? 'bg-sky-100 text-sky-900' : 'bg-[#EFEDE6] text-[#141619]' }}">
-                                                        {{ $pm['type'] === 'EWALLET' ? 'E-Wallet' : 'm-Banking' }}
-                                                    </span>
-                                                    <span class="font-bold text-xs text-[#141619] truncate">{{ $pm['provider'] }}</span>
+                        <div class="{{ $hasQris ? 'lg:col-span-7' : '' }} space-y-3.5">
+                            @if ($pmCount > 0)
+                                <div>
+                                    <div class="text-[11px] font-bold uppercase tracking-wider text-[#717680] mb-2">Transfer Bank / E-Wallet</div>
+                                    <div class="grid {{ $pmGridCols }} gap-3">
+                                        @foreach ($paymentMethods as $pm)
+                                            <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex items-center justify-between gap-3">
+                                                <div class="min-w-0">
+                                                    <div class="flex items-center gap-1.5">
+                                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ $pm['type'] === 'EWALLET' ? 'bg-sky-100 text-sky-900' : 'bg-[#EFEDE6] text-[#141619]' }}">
+                                                            {{ $pm['type'] === 'EWALLET' ? 'E-Wallet' : 'm-Banking' }}
+                                                        </span>
+                                                        <span class="font-bold text-xs text-[#141619] truncate">{{ $pm['provider'] }}</span>
+                                                    </div>
+                                                    <div class="font-mono font-bold text-sm text-[#141619] mt-1.5 truncate">{{ $pm['account_number'] }}</div>
+                                                    @if ($pm['account_name'] !== '')
+                                                        <div class="text-[11px] text-[#575B64] truncate">a.n. {{ $pm['account_name'] }}</div>
+                                                    @endif
                                                 </div>
-                                                <div class="font-mono font-bold text-sm text-[#141619] mt-1.5 truncate">{{ $pm['account_number'] }}</div>
-                                                @if ($pm['account_name'] !== '')
-                                                    <div class="text-[11px] text-[#575B64] truncate">a.n. {{ $pm['account_name'] }}</div>
+                                                @if ($pm['account_number'] !== '')
+                                                    <button type="button" data-copy="{{ $pm['account_number'] }}" onclick="copyLiteralText(this.dataset.copy, this)"
+                                                            class="px-3 py-1.5 rounded-lg bg-white border border-[#DBD8CE] hover:bg-[#EFEDE6] text-[11px] font-semibold text-[#141619] cursor-pointer shrink-0 transition">
+                                                        Salin
+                                                    </button>
                                                 @endif
                                             </div>
-                                            @if ($pm['account_number'] !== '')
-                                                <button type="button" data-copy="{{ $pm['account_number'] }}" onclick="copyLiteralText(this.dataset.copy, this)"
-                                                        class="px-2.5 py-1.5 rounded-lg bg-white border border-[#DBD8CE] hover:bg-[#EFEDE6] text-[11px] font-semibold text-[#141619] cursor-pointer shrink-0 transition">
-                                                    Salin
-                                                </button>
-                                            @endif
-                                        </div>
-                                    @endforeach
+                                        @endforeach
+                                    </div>
                                 </div>
                             @endif
 
                             @if ($setting->bank_account_info)
                                 <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] text-xs">
-                                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <div class="flex items-center justify-between gap-2 mb-1">
                                         <span class="text-[10px] font-bold uppercase tracking-wider text-[#717680]">Catatan Pembayaran</span>
                                         <button type="button" onclick="copyBankInfo(this)"
-                                                class="px-2 py-0.5 rounded bg-white border border-[#DBD8CE] hover:bg-[#EFEDE6] text-[10px] font-semibold text-[#141619] cursor-pointer transition">
+                                                class="px-2.5 py-0.5 rounded bg-white border border-[#DBD8CE] hover:bg-[#EFEDE6] text-[10px] font-semibold text-[#141619] cursor-pointer transition">
                                             Salin
                                         </button>
                                     </div>
                                     <span id="public-bank-info" class="font-medium text-[#141619] whitespace-pre-line block leading-relaxed">{{ $setting->bank_account_info }}</span>
                                 </div>
                             @endif
+
+                            <div class="p-3.5 rounded-xl bg-white border border-[#E3E1DA] text-xs text-[#575B64] space-y-1.5">
+                                <div class="font-bold text-[#141619]">Konfirmasi Pembayaran</div>
+                                <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+                                    <li>Transfer sesuai nominal total estimasi order atau scan kode QRIS di samping.</li>
+                                    <li>Kirim foto/screenshot bukti bayar ke chat WhatsApp bot untuk mempercepat antrean cetak.</li>
+                                </ol>
+                            </div>
                         </div>
                     @endif
 
                     @if ($hasQris)
-                        <div class="{{ $hasTransfers ? 'lg:col-span-5' : 'max-w-md mx-auto w-full' }} p-4 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex flex-col justify-between items-center text-center gap-3">
+                        <div class="{{ $hasTransfers ? 'lg:col-span-5' : 'max-w-md mx-auto w-full' }} p-4 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex flex-col items-center text-center gap-3">
                             <div class="w-full flex items-center justify-between gap-2">
                                 <span class="text-[10px] font-bold uppercase tracking-wider text-[#717680]">QRIS Toko</span>
                                 <a href="{{ asset('storage/' . $setting->qris_image_path) }}" download="QRIS-SatSetPrint.png"
@@ -510,7 +525,7 @@
                             </div>
                             <button type="button" data-src="{{ asset('storage/' . $setting->qris_image_path) }}" onclick="openQrisModal(this.dataset.src)"
                                     class="block rounded-xl overflow-hidden border border-[#DBD8CE] bg-white p-2.5 cursor-zoom-in hover:border-[#141619] transition">
-                                <img src="{{ asset('storage/' . $setting->qris_image_path) }}" alt="QRIS Pembayaran" class="mx-auto max-h-52 object-contain">
+                                <img src="{{ asset('storage/' . $setting->qris_image_path) }}" alt="QRIS Pembayaran" class="mx-auto max-h-48 object-contain">
                             </button>
                             <p class="text-[11px] text-[#717680]">Ketuk QR untuk memperbesar atau download untuk scan dari aplikasi e-wallet/m-banking.</p>
                         </div>
