@@ -22,10 +22,10 @@ class GeminiAssistantService
     public static function availableModels(): array
     {
         return [
-            'gemini-2.5-flash' => 'Gemini 2.5 Flash (Disarankan — Cepat & Cerdas)',
-            'gemini-2.5-flash-lite' => 'Gemini 2.5 Flash Lite (Super Hemat & Ringan)',
-            'gemini-3-flash-preview' => 'Gemini 3 Flash Preview (Generasi Terbaru)',
-            'gemini-2.5-pro' => 'Gemini 2.5 Pro (Penalaran Tinggi)',
+            'gemini-3.5-flash-lite' => 'Gemini 3.5 Flash-Lite (Disarankan — Cepat & Stabil)',
+            'gemini-3.6-flash' => 'Gemini 3.6 Flash (Seimbang & Cerdas)',
+            'gemini-3-flash-preview' => 'Gemini 3 Flash Preview',
+            'gemini-3.1-pro-preview' => 'Gemini 3.1 Pro Preview (Penalaran Tinggi)',
         ];
     }
 
@@ -42,7 +42,7 @@ class GeminiAssistantService
 
         $model = trim((string) $overrideModel) ?: $setting->resolvedGeminiModel();
         if (! array_key_exists($model, self::availableModels())) {
-            $model = 'gemini-2.5-flash';
+            $model = 'gemini-3.5-flash-lite';
         }
 
         if ($apiKey === '') {
@@ -65,7 +65,7 @@ class GeminiAssistantService
                     ],
                     'generationConfig' => [
                         'temperature' => 0.1,
-                        'maxOutputTokens' => 32,
+                        'maxOutputTokens' => 128,
                     ],
                 ]);
 
@@ -125,7 +125,7 @@ class GeminiAssistantService
 
         $model = $setting->resolvedGeminiModel();
         if (! array_key_exists($model, self::availableModels())) {
-            $model = 'gemini-2.5-flash';
+            $model = 'gemini-3.5-flash-lite';
         }
 
         $systemPrompt = $this->buildSystemPrompt($setting, $session, $customerName, $activeOrder);
@@ -144,7 +144,7 @@ class GeminiAssistantService
                     'contents' => $historyContents,
                     'generationConfig' => [
                         'temperature' => 0.35,
-                        'maxOutputTokens' => 500,
+                        'maxOutputTokens' => 800,
                         'responseMimeType' => 'application/json',
                         'responseSchema' => $this->responseSchema(),
                     ],
@@ -159,7 +159,19 @@ class GeminiAssistantService
                 return null;
             }
 
-            $rawText = (string) ($response->json('candidates.0.content.parts.0.text') ?? '');
+            $parts = (array) ($response->json('candidates.0.content.parts') ?? []);
+            $rawText = '';
+            foreach ($parts as $part) {
+                if (! is_array($part) || ! empty($part['thought'])) {
+                    continue;
+                }
+                if (isset($part['text']) && trim((string) $part['text']) !== '') {
+                    $rawText = trim((string) $part['text']);
+                }
+            }
+            if ($rawText === '') {
+                $rawText = (string) ($response->json('candidates.0.content.parts.0.text') ?? '');
+            }
             $parsed = json_decode($rawText, true);
             if (! is_array($parsed) || empty($parsed['intent'])) {
                 Log::warning('[SatSet-Gemini] Invalid JSON payload', ['raw' => mb_substr($rawText, 0, 300)]);
