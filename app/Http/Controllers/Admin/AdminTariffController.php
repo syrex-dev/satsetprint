@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\PrintTariff;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +49,7 @@ class AdminTariffController extends Controller
             'tariffs.*.cost_price' => ['nullable', 'integer', 'min:0'],
             'tariffs.*.unit_label' => ['required', 'string', 'max:30'],
             'tariffs.*.is_active' => ['nullable', 'boolean'],
+            'tariffs.*.sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $rows = $validated['tariffs'];
@@ -61,13 +63,18 @@ class AdminTariffController extends Controller
                     continue;
                 }
 
-                $tariff->fill([
+                $fillData = [
                     'name' => $row['name'],
                     'price' => (int) $row['price'],
                     'cost_price' => (int) ($row['cost_price'] ?? 0),
                     'unit_label' => $row['unit_label'],
                     'is_active' => ! empty($row['is_active']),
-                ]);
+                ];
+                if (isset($row['sort_order'])) {
+                    $fillData['sort_order'] = (int) $row['sort_order'];
+                }
+
+                $tariff->fill($fillData);
 
                 if ($tariff->isDirty()) {
                     $tariff->save();
@@ -81,6 +88,34 @@ class AdminTariffController extends Controller
             : 'Semua tarif sudah tersimpan (tidak ada perubahan).';
 
         return back()->with('success', $message);
+    }
+
+    public function reorder(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'order' => ['required', 'array', 'min:1'],
+            'order.*' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['order'])));
+        $existingIds = PrintTariff::whereIn('id', $ids)->pluck('id')->all();
+        $validSet = array_flip($existingIds);
+
+        DB::transaction(function () use ($ids, $validSet): void {
+            $position = 1;
+            foreach ($ids as $id) {
+                if (! isset($validSet[$id])) {
+                    continue;
+                }
+                PrintTariff::where('id', $id)->update(['sort_order' => $position]);
+                $position++;
+            }
+        });
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Urutan tampil tarif di WhatsApp & web publik berhasil diperbarui.',
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -106,7 +141,7 @@ class AdminTariffController extends Controller
             'price' => $validated['price'],
             'cost_price' => (int) ($validated['cost_price'] ?? 0),
             'is_active' => true,
-            'sort_order' => 50,
+            'sort_order' => ((int) PrintTariff::max('sort_order')) + 1,
         ]);
 
         return back()->with('success', 'Tarif baru berhasil ditambahkan.');

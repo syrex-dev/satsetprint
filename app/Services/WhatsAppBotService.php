@@ -811,7 +811,10 @@ class WhatsAppBotService
 
     protected function getTariffListText(string $storeName, Setting $setting): string
     {
-        $tariffs = PrintTariff::where('is_active', true)->orderBy('sort_order')->get();
+        $tariffs = PrintTariff::where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
         $lines = ["*[DAFTAR HARGA {$storeName}]*\n"];
 
         foreach ($tariffs as $tariff) {

@@ -40,6 +40,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
 
     Route::get('/tariffs', [AdminTariffController::class, 'index'])->name('tariffs.index');
     Route::post('/tariffs', [AdminTariffController::class, 'store'])->name('tariffs.store');
+    Route::patch('/tariffs/reorder', [AdminTariffController::class, 'reorder'])->name('tariffs.reorder');
     Route::patch('/tariffs', [AdminTariffController::class, 'bulkUpdate'])->name('tariffs.bulk-update');
     Route::patch('/tariffs/{tariff}', [AdminTariffController::class, 'update'])->name('tariffs.update');
     Route::delete('/tariffs/{tariff}', [AdminTariffController::class, 'destroy'])->name('tariffs.destroy');

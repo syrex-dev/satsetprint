@@ -6,7 +6,7 @@
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[#141619]">Tarif Cetak &amp; Finishing</h1>
-            <p class="text-xs sm:text-sm text-[#575B64] mt-0.5">Edit beberapa tarif sekaligus, lalu tekan <strong>Simpan Semua</strong>. Perubahan langsung dipakai kalkulator &amp; Bot WhatsApp.</p>
+            <p class="text-xs sm:text-sm text-[#575B64] mt-0.5">Seret ikon <strong>&#8942;&#8942;</strong> di kiri baris untuk mengatur urutan tampil di Bot WA &amp; web publik, atau edit tarif lalu klik <strong>Simpan Semua</strong>.</p>
         </div>
 
         <div class="flex items-center gap-2 self-start sm:self-auto">
@@ -105,7 +105,8 @@
         @method('PATCH')
 
         <!-- Desktop Header -->
-        <div class="hidden md:grid md:grid-cols-[155px_minmax(180px,1fr)_110px_110px_96px_92px_88px] gap-2.5 px-4 py-3 border-b border-[#E3E1DA] bg-[#F8F7F3] text-[#575B64] uppercase tracking-wider text-[10px] font-semibold">
+        <div class="hidden md:grid md:grid-cols-[58px_150px_minmax(170px,1fr)_105px_105px_94px_86px_84px] gap-2.5 px-4 py-3 border-b border-[#E3E1DA] bg-[#F8F7F3] text-[#575B64] uppercase tracking-wider text-[10px] font-semibold">
+            <div>Urut</div>
             <div>Kode</div>
             <div>Nama Layanan</div>
             <div>Harga Jual</div>
@@ -115,29 +116,45 @@
             <div class="text-right">Aktif / Hapus</div>
         </div>
 
-        <div class="divide-y divide-[#EFECE5]">
+        <div id="tariff-list-body" class="divide-y divide-[#EFECE5]">
             @foreach ($tariffs as $tariff)
                 @php $unitProfit = $tariff->profitPerUnit(); @endphp
                 <div data-tariff-row="{{ $tariff->id }}" class="tariff-row p-4 md:px-4 md:py-3 hover:bg-[#FAF9F5] transition">
-                    <div class="grid grid-cols-1 md:grid-cols-[155px_minmax(180px,1fr)_110px_110px_96px_92px_88px] gap-2.5 md:items-center text-xs">
-                        <!-- Code + Mobile Active Switch -->
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex flex-col gap-1 min-w-0">
-                                <span class="px-2.5 py-1 rounded-md bg-[#F5F4EF] border border-[#E3E1DA] font-mono text-[11px] font-semibold text-[#141619] w-fit">
-                                    {{ $tariff->code }}
-                                </span>
-                                <span class="text-[10px] font-semibold text-[#717680]">
-                                    {{ $tariff->category === 'FINISHING' ? 'Finishing' : ($tariff->category === 'DELIVERY' ? 'Antar Kampus' : 'Cetak') }}
-                                    @if ($tariff->category === 'DELIVERY' && $tariff->price === 0)
-                                        &bull; Gratis
-                                    @endif
-                                </span>
+                    <div class="grid grid-cols-1 md:grid-cols-[58px_150px_minmax(170px,1fr)_105px_105px_94px_86px_84px] gap-2.5 md:items-center text-xs">
+                        <!-- Drag Handle + Order Number -->
+                        <div class="flex items-center justify-between md:justify-start gap-2">
+                            <div class="tariff-drag-handle inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#E3E1DA] text-[#575B64] hover:text-[#141619] cursor-grab active:cursor-grabbing select-none touch-none transition"
+                                 title="Seret untuk ubah urutan tampil di WA & web publik">
+                                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <circle cx="9" cy="6" r="1.75"/>
+                                    <circle cx="15" cy="6" r="1.75"/>
+                                    <circle cx="9" cy="12" r="1.75"/>
+                                    <circle cx="15" cy="12" r="1.75"/>
+                                    <circle cx="9" cy="18" r="1.75"/>
+                                    <circle cx="15" cy="18" r="1.75"/>
+                                </svg>
+                                <span class="tariff-order-num font-mono text-[11px] font-bold text-[#141619]">{{ $loop->iteration }}</span>
                             </div>
+                            <input type="hidden" name="tariffs[{{ $tariff->id }}][sort_order]" value="{{ $loop->iteration }}" class="tariff-sort-input">
+
                             <label class="md:hidden inline-flex items-center gap-2 text-xs font-medium text-[#4B5058] cursor-pointer">
                                 <input type="checkbox" class="tariff-input-mobile-active w-4 h-4 rounded border-[#DBD8CE] text-[#141619] focus:ring-[#141619]"
                                        data-sync-target="active-{{ $tariff->id }}" @checked($tariff->is_active)>
                                 <span>Aktif</span>
                             </label>
+                        </div>
+
+                        <!-- Code -->
+                        <div class="flex flex-col gap-1 min-w-0">
+                            <span class="px-2.5 py-1 rounded-md bg-[#F5F4EF] border border-[#E3E1DA] font-mono text-[11px] font-semibold text-[#141619] w-fit">
+                                {{ $tariff->code }}
+                            </span>
+                            <span class="text-[10px] font-semibold text-[#717680]">
+                                {{ $tariff->category === 'FINISHING' ? 'Finishing' : ($tariff->category === 'DELIVERY' ? 'Antar Kampus' : 'Cetak') }}
+                                @if ($tariff->category === 'DELIVERY' && $tariff->price === 0)
+                                    &bull; Gratis
+                                @endif
+                            </span>
                         </div>
 
                         <!-- Name -->
@@ -273,6 +290,137 @@
         };
         input.addEventListener('input', markDirty);
         input.addEventListener('change', markDirty);
+    });
+
+    // Drag & Drop Sorting for WA & Public Display Order
+    const listBody = document.getElementById('tariff-list-body');
+    const reorderUrl = '{{ route('admin.tariffs.reorder', [], false) }}';
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    let draggedRow = null;
+    let savedOrderSnapshot = getOrderIds().join(',');
+
+    function getOrderIds() {
+        return Array.from(listBody?.querySelectorAll('.tariff-row') || []).map((row) => Number(row.dataset.tariffRow));
+    }
+
+    function syncOrderNumbers() {
+        listBody?.querySelectorAll('.tariff-row').forEach((row, idx) => {
+            const numEl = row.querySelector('.tariff-order-num');
+            const inputEl = row.querySelector('.tariff-sort-input');
+            if (numEl) numEl.textContent = String(idx + 1);
+            if (inputEl) inputEl.value = String(idx + 1);
+        });
+    }
+
+    async function persistReorderIfChanged() {
+        syncOrderNumbers();
+        const currentIds = getOrderIds();
+        const snapshot = currentIds.join(',');
+        if (snapshot === savedOrderSnapshot || !currentIds.length) return;
+
+        try {
+            const res = await fetch(reorderUrl, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                },
+                body: JSON.stringify({ order: currentIds })
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                savedOrderSnapshot = snapshot;
+                if (typeof window.satsetToast === 'function') {
+                    window.satsetToast(data.message || 'Urutan tarif diperbarui.', 'success', 'Urutan Tersimpan', 2800);
+                }
+            } else if (typeof window.satsetToast === 'function') {
+                window.satsetToast(data.message || 'Gagal menyimpan urutan tarif.', 'error', 'Urutan Gagal');
+            }
+        } catch {
+            if (typeof window.satsetToast === 'function') {
+                window.satsetToast('Gagal terhubung ke server saat menyimpan urutan.', 'error', 'Urutan Gagal');
+            }
+        }
+    }
+
+    function moveDraggedRowByY(clientY) {
+        if (!draggedRow || !listBody) return;
+        const rows = Array.from(listBody.querySelectorAll('.tariff-row'));
+        for (const candidate of rows) {
+            if (candidate === draggedRow) continue;
+            const rect = candidate.getBoundingClientRect();
+            const mid = rect.top + rect.height / 2;
+            if (clientY >= rect.top && clientY <= rect.bottom) {
+                if (clientY < mid) {
+                    listBody.insertBefore(draggedRow, candidate);
+                } else {
+                    listBody.insertBefore(draggedRow, candidate.nextSibling);
+                }
+                syncOrderNumbers();
+                break;
+            }
+        }
+    }
+
+    // Desktop HTML5 Drag via Grip Handle
+    listBody?.querySelectorAll('.tariff-drag-handle').forEach((handle) => {
+        const row = handle.closest('.tariff-row');
+        if (!row) return;
+
+        handle.addEventListener('mousedown', () => {
+            row.setAttribute('draggable', 'true');
+        });
+        handle.addEventListener('mouseup', () => {
+            if (!draggedRow) row.removeAttribute('draggable');
+        });
+
+        row.addEventListener('dragstart', (e) => {
+            draggedRow = row;
+            row.classList.add('opacity-60', 'bg-[#F5F4EF]', 'ring-2', 'ring-[#141619]/20');
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', row.dataset.tariffRow || '');
+            }
+        });
+
+        row.addEventListener('dragend', () => {
+            row.removeAttribute('draggable');
+            row.classList.remove('opacity-60', 'bg-[#F5F4EF]', 'ring-2', 'ring-[#141619]/20');
+            draggedRow = null;
+            persistReorderIfChanged();
+        });
+
+        // Mobile Touch Drag via Grip Handle
+        handle.addEventListener('touchstart', (e) => {
+            draggedRow = row;
+            row.classList.add('opacity-70', 'bg-[#F5F4EF]', 'ring-2', 'ring-[#141619]/20');
+        }, { passive: true });
+
+        handle.addEventListener('touchmove', (e) => {
+            if (!draggedRow || !e.touches[0]) return;
+            e.preventDefault();
+            moveDraggedRowByY(e.touches[0].clientY);
+        }, { passive: false });
+
+        handle.addEventListener('touchend', () => {
+            if (!draggedRow) return;
+            draggedRow.classList.remove('opacity-70', 'bg-[#F5F4EF]', 'ring-2', 'ring-[#141619]/20');
+            draggedRow = null;
+            persistReorderIfChanged();
+        });
+    });
+
+    listBody?.addEventListener('dragover', (e) => {
+        if (!draggedRow) return;
+        e.preventDefault();
+        moveDraggedRowByY(e.clientY);
+    });
+
+    listBody?.addEventListener('drop', (e) => {
+        if (!draggedRow) return;
+        e.preventDefault();
+        persistReorderIfChanged();
     });
 })();
 </script>

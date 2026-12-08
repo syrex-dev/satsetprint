@@ -624,4 +624,56 @@ class AdminDashboardTest extends TestCase
         $this->assertStringContainsString('Laba / Rugi (Rp)', $csv);
         $this->assertStringContainsString('3000', $csv);
     }
+
+    public function test_admin_can_drag_reorder_tariffs_affecting_public_and_whatsapp(): void
+    {
+        $admin = User::factory()->create();
+        $bw = PrintTariff::where('code', 'BW_A4')->firstOrFail();
+        $color = PrintTariff::where('code', 'COLOR_A4')->firstOrFail();
+        $spiral = PrintTariff::where('code', 'BIND_SPIRAL')->firstOrFail();
+
+        $this->actingAs($admin)->get('/admin/tariffs')
+            ->assertStatus(200)
+            ->assertSee('tariff-drag-handle')
+            ->assertSee('/admin/tariffs/reorder');
+
+        // Reorder so BIND_SPIRAL comes before BW_A4 and COLOR_A4
+        $restIds = PrintTariff::whereNotIn('id', [$spiral->id, $color->id, $bw->id])->orderBy('sort_order')->pluck('id')->all();
+        $newOrder = array_merge([$spiral->id, $color->id, $bw->id], $restIds);
+
+        $this->actingAs($admin)->patchJson('/admin/tariffs/reorder', [
+            'order' => $newOrder,
+        ])->assertStatus(200)->assertJson(['ok' => true]);
+
+        $this->assertSame(1, $spiral->fresh()->sort_order);
+        $this->assertSame(2, $color->fresh()->sort_order);
+        $this->assertSame(3, $bw->fresh()->sort_order);
+
+        // Public page respects the new order
+        $publicHtml = $this->get('/')->assertStatus(200)->getContent();
+        $this->assertLessThan(
+            strpos($publicHtml, 'Print Warna A4'),
+            strpos($publicHtml, 'Jilid Spiral Kawat')
+        );
+        $this->assertLessThan(
+            strpos($publicHtml, 'Print Hitam Putih A4'),
+            strpos($publicHtml, 'Print Warna A4')
+        );
+
+        // WhatsApp Bot HARGA reply respects the new order too
+        $waReply = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281234567890',
+            'name' => 'Buyer Urutan',
+            'message' => 'HARGA',
+        ])->assertStatus(200)->json('reply');
+
+        $this->assertLessThan(
+            strpos($waReply, 'Print Warna A4'),
+            strpos($waReply, 'Jilid Spiral Kawat')
+        );
+        $this->assertLessThan(
+            strpos($waReply, 'Print Hitam Putih A4'),
+            strpos($waReply, 'Print Warna A4')
+        );
+    }
 }
