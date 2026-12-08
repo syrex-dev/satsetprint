@@ -103,6 +103,30 @@
         </form>
     </section>
 
+    <!-- Category Filter Pills -->
+    <div class="bg-white border border-[#E3E1DA] rounded-xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs">
+        @php
+            $adminCatCounts = [
+                'ALL' => $tariffs->count(),
+                'PRINT' => $tariffs->where('category', 'PRINT')->count(),
+                'FINISHING' => $tariffs->where('category', 'FINISHING')->count(),
+                'DELIVERY' => $tariffs->where('category', 'DELIVERY')->count(),
+            ];
+        @endphp
+        @foreach ([
+            ['ALL', 'Semua Tarif'],
+            ['PRINT', 'Cetak'],
+            ['FINISHING', 'Jilid / Finishing'],
+            ['DELIVERY', 'Antar Kampus'],
+        ] as [$aKey, $aLabel])
+            <button type="button"
+                    data-admin-tariff-filter="{{ $aKey }}"
+                    class="admin-tariff-filter-btn px-3.5 py-2 rounded-lg font-semibold whitespace-nowrap shrink-0 cursor-pointer transition {{ $aKey === 'ALL' ? 'bg-[#141619] text-white shadow-sm' : 'text-[#575B64] hover:text-[#141619] hover:bg-[#F8F7F3]' }}">
+                {{ $aLabel }} ({{ $adminCatCounts[$aKey] }})
+            </button>
+        @endforeach
+    </div>
+
     <!-- Unified Bulk Tariff Form -->
     <form id="bulk-tariffs-form" action="{{ route('admin.tariffs.bulk-update') }}" method="POST"
           class="bg-white border border-[#E3E1DA] rounded-xl overflow-hidden">
@@ -124,7 +148,7 @@
         <div id="tariff-list-body" class="divide-y divide-[#EFECE5]">
             @foreach ($tariffs as $tariff)
                 @php $unitProfit = $tariff->profitPerUnit(); @endphp
-                <div data-tariff-row="{{ $tariff->id }}" class="tariff-row p-4 md:px-4 md:py-3 hover:bg-[#FAF9F5] transition">
+                <div data-tariff-row="{{ $tariff->id }}" data-tariff-category="{{ $tariff->category }}" class="tariff-row p-4 md:px-4 md:py-3 hover:bg-[#FAF9F5] transition">
                     <div class="grid grid-cols-1 md:grid-cols-[58px_150px_minmax(170px,1fr)_105px_105px_94px_86px_84px] gap-2.5 md:items-center text-xs">
                         <!-- Drag Handle + Order Number -->
                         <div class="flex items-center justify-between md:justify-start gap-2">
@@ -351,7 +375,7 @@
 
     function moveDraggedRowByY(clientY) {
         if (!draggedRow || !listBody) return;
-        const rows = Array.from(listBody.querySelectorAll('.tariff-row'));
+        const rows = Array.from(listBody.querySelectorAll('.tariff-row')).filter((r) => !r.classList.contains('hidden'));
         for (const candidate of rows) {
             if (candidate === draggedRow) continue;
             const rect = candidate.getBoundingClientRect();
@@ -426,6 +450,25 @@
         if (!draggedRow) return;
         e.preventDefault();
         persistReorderIfChanged();
+    });
+
+    // Category filter tabs in Admin Tariffs
+    const adminFilterBtns = document.querySelectorAll('.admin-tariff-filter-btn');
+    const adminTariffRows = document.querySelectorAll('#tariff-list-body .tariff-row');
+
+    adminFilterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const cat = btn.dataset.adminTariffFilter || 'ALL';
+            adminFilterBtns.forEach((b) => {
+                const match = b === btn;
+                b.className = 'admin-tariff-filter-btn px-3.5 py-2 rounded-lg font-semibold whitespace-nowrap shrink-0 cursor-pointer transition '
+                    + (match ? 'bg-[#141619] text-white shadow-sm' : 'text-[#575B64] hover:text-[#141619] hover:bg-[#F8F7F3]');
+            });
+            adminTariffRows.forEach((row) => {
+                const show = cat === 'ALL' || row.dataset.tariffCategory === cat;
+                row.classList.toggle('hidden', !show);
+            });
+        });
     });
 })();
 </script>

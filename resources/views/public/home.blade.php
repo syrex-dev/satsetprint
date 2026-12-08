@@ -292,14 +292,38 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             <!-- Pricelist -->
             <section class="lg:col-span-7 bg-white border border-[#E3E1DA] rounded-2xl overflow-hidden flex flex-col">
-                <div class="px-5 py-4 border-b border-[#E3E1DA] bg-[#F8F7F3] flex items-center justify-between gap-2 shrink-0">
-                    <h2 class="text-sm font-bold text-[#141619]">Daftar Tarif Cetak &amp; Finishing</h2>
-                    <span class="text-[11px] text-[#575B64]">{{ $tariffs->count() }} layanan &bull; gulir daftar</span>
+                <div class="px-5 py-3.5 border-b border-[#E3E1DA] bg-[#F8F7F3] space-y-2.5 shrink-0">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="text-sm font-bold text-[#141619]">Daftar Tarif Cetak &amp; Finishing</h2>
+                        <span id="public-tariff-count" class="text-[11px] text-[#575B64]">{{ $tariffs->count() }} layanan &bull; gulir daftar</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+                        @php
+                            $catCounts = [
+                                'ALL' => $tariffs->count(),
+                                'PRINT' => $tariffs->where('category', 'PRINT')->count(),
+                                'FINISHING' => $tariffs->where('category', 'FINISHING')->count(),
+                                'DELIVERY' => $tariffs->where('category', 'DELIVERY')->count(),
+                            ];
+                        @endphp
+                        @foreach ([
+                            ['ALL', 'Semua'],
+                            ['PRINT', 'Cetak'],
+                            ['FINISHING', 'Jilid / Finishing'],
+                            ['DELIVERY', 'Antar'],
+                        ] as [$cKey, $cLabel])
+                            <button type="button"
+                                    data-public-tariff-filter="{{ $cKey }}"
+                                    class="public-tariff-filter-btn px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap shrink-0 cursor-pointer transition {{ $cKey === 'ALL' ? 'bg-[#141619] text-white' : 'bg-white text-[#575B64] border border-[#DBD8CE] hover:text-[#141619]' }}">
+                                {{ $cLabel }} ({{ $catCounts[$cKey] }})
+                            </button>
+                        @endforeach
+                    </div>
                 </div>
                 <div class="relative flex-1 min-h-[380px] max-h-[460px] lg:max-h-none">
-                    <div class="h-full lg:absolute lg:inset-0 overflow-y-auto divide-y divide-[#EFECE5] satset-scroll">
+                    <div id="public-tariff-scroll" class="h-full lg:absolute lg:inset-0 overflow-y-auto divide-y divide-[#EFECE5] satset-scroll">
                         @forelse ($tariffs as $tariff)
-                            <div class="px-5 py-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm hover:bg-[#FAF9F5] transition">
+                            <div data-tariff-category="{{ $tariff->category }}" class="public-tariff-row px-5 py-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm hover:bg-[#FAF9F5] transition">
                                 <div>
                                     <div class="font-semibold text-[#141619]">{{ $tariff->name }}</div>
                                     <div class="text-[11px] text-[#717680]">
@@ -318,6 +342,9 @@
                         @empty
                             <div class="p-6 text-center text-xs text-[#717680]">Belum ada tarif aktif.</div>
                         @endforelse
+                        <div id="public-tariff-empty" class="hidden p-8 text-center text-xs text-[#717680]">
+                            Belum ada layanan pada kategori ini.
+                        </div>
                     </div>
                 </div>
             </section>
@@ -641,6 +668,35 @@
                 el?.addEventListener('change', recalc);
             });
             recalc();
+
+            // Category filter pills on Public Tariff List
+            const filterBtns = document.querySelectorAll('.public-tariff-filter-btn');
+            const tariffRows = document.querySelectorAll('.public-tariff-row');
+            const tariffEmptyEl = document.getElementById('public-tariff-empty');
+            const tariffCountEl = document.getElementById('public-tariff-count');
+            const tariffScrollEl = document.getElementById('public-tariff-scroll');
+
+            filterBtns.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const cat = btn.dataset.publicTariffFilter || 'ALL';
+                    filterBtns.forEach((b) => {
+                        const isMatch = b === btn;
+                        b.className = 'public-tariff-filter-btn px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap shrink-0 cursor-pointer transition '
+                            + (isMatch ? 'bg-[#141619] text-white' : 'bg-white text-[#575B64] border border-[#DBD8CE] hover:text-[#141619]');
+                    });
+
+                    let visible = 0;
+                    tariffRows.forEach((row) => {
+                        const show = cat === 'ALL' || row.dataset.tariffCategory === cat;
+                        row.classList.toggle('hidden', !show);
+                        if (show) visible++;
+                    });
+
+                    if (tariffEmptyEl) tariffEmptyEl.classList.toggle('hidden', visible > 0 || tariffRows.length === 0);
+                    if (tariffCountEl) tariffCountEl.textContent = `${visible} layanan • gulir daftar`;
+                    if (tariffScrollEl) tariffScrollEl.scrollTop = 0;
+                });
+            });
         })();
 
         function showPublicToast(msg) {

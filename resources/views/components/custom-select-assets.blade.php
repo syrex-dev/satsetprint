@@ -11,6 +11,11 @@
         padding-right: 2.25rem;
         cursor: pointer;
     }
+    select[data-satset-enhanced="1"] {
+        display: none !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+    }
     select:focus {
         outline: none;
         background-color: #ffffff;
@@ -23,9 +28,15 @@
     function initSatSetSelects() {
         const selects = document.querySelectorAll('select:not([data-native-select]):not([data-satset-enhanced])');
         selects.forEach((select) => {
+            if (select.getAttribute('data-satset-enhanced') === '1') return;
             select.setAttribute('data-satset-enhanced', '1');
-            select.classList.add('sr-only');
+            select.setAttribute('aria-hidden', 'true');
             select.setAttribute('tabindex', '-1');
+            select.style.display = 'none';
+
+            if (select.nextElementSibling && select.nextElementSibling.classList.contains('satset-select-wrap')) {
+                select.nextElementSibling.remove();
+            }
 
             const wrap = document.createElement('div');
             wrap.className = 'relative satset-select-wrap w-full';
@@ -153,6 +164,18 @@
             wrap.appendChild(trigger);
             wrap.appendChild(menu);
             renderOptions();
+
+            if (select.id) {
+                const lbl = document.querySelector(`label[for="${CSS.escape(select.id)}"]`);
+                if (lbl && !lbl.dataset.satsetBound) {
+                    lbl.dataset.satsetBound = '1';
+                    lbl.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        trigger.focus();
+                        trigger.click();
+                    });
+                }
+            }
         });
     }
 
