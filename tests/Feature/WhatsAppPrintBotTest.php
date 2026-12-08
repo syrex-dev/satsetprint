@@ -8,6 +8,7 @@ use App\Models\PrintOrder;
 use App\Models\PrintTariff;
 use App\Models\Setting;
 use App\Models\WaChatSession;
+use Carbon\Carbon;
 use Database\Seeders\PrintTariffSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -264,5 +265,72 @@ class WhatsAppPrintBotTest extends TestCase
         $polmanOrder = PrintOrder::where('customer_phone', '6281444555666')->firstOrFail();
         $this->assertSame('POLMAN', $polmanOrder->delivery_campus);
         $this->assertStringContainsString('Lobby Bengkel', (string) $polmanOrder->delivery_address);
+    }
+
+    public function test_bot_adds_closed_notice_while_accepting_orders_outside_operational_hours(): void
+    {
+        $setting = Setting::current();
+        $setting->update([
+            'open_time' => '07:00',
+            'close_time' => '21:00',
+            'open_days' => [1, 2, 3, 4, 5, 6, 7],
+            'is_force_closed' => false,
+            'closed_notice' => 'File Anda tetap masuk antrean dan diproses jam 07.00 WIB besok.',
+        ]);
+
+        try {
+            // 1. Inside operational hours (10:00 WIB) -> open, no closed banner
+            Carbon::setTestNow(Carbon::parse('2026-12-08 10:00:00', 'Asia/Jakarta'));
+            $openReply = $this->postJson('/api/whatsapp/webhook', [
+                'from' => '6281555666777',
+                'name' => 'Rina Pagi',
+                'message' => 'Halo',
+            ])->assertStatus(200)->json('reply');
+
+            $this->assertStringNotContainsString('DI LUAR JAM OPERASIONAL', $openReply);
+            $this->assertStringContainsString('Kiriman', str_replace('Kirim File', 'Kiriman', $openReply));
+
+            // 2. Outside operational hours (22:30 WIB) -> STILL accepts PDF & options for queue, plus closed banner
+            Carbon::setTestNow(Carbon::parse('2026-12-08 22:30:00', 'Asia/Jakarta'));
+            $pdf = UploadedFile::fake()->createWithContent('lembur.pdf', $this->sampleTwoPagePdf());
+
+            $closedUploadReply = $this->post('/api/whatsapp/webhook', [
+                'from' => '6281555888999',
+                'name' => 'Budi Malam',
+                'message' => 'BW A4 1',
+                'media_type' => 'document',
+                'media' => $pdf,
+            ])->assertStatus(200)->json('reply');
+
+            $this->assertStringContainsString('CHAT MASUK DI LUAR JAM OPERASIONAL', $closedUploadReply);
+            $this->assertStringContainsString('File Anda tetap masuk antrean dan diproses jam 07.00 WIB besok.', $closedUploadReply);
+            $this->assertStringContainsString('RINGKASAN ORDER', $closedUploadReply);
+
+            // Order still created in queue for tomorrow
+            $this->assertDatabaseHas('print_orders', [
+                'customer_phone' => '6281555888999',
+                'total_pages' => 2,
+                'estimated_price' => 1000,
+            ]);
+
+            // Public page also displays closed-but-open-for-queue banner
+            $this->get('/')->assertStatus(200)
+                ->assertSee('di luar jam operasional')
+                ->assertSee('File Anda tetap masuk antrean dan diproses jam 07.00 WIB besok.');
+
+            // 3. Force closed during open hours (10:00 WIB) -> also shows temp closed notice
+            Carbon::setTestNow(Carbon::parse('2026-12-08 10:00:00', 'Asia/Jakarta'));
+            $setting->update(['is_force_closed' => true]);
+            $forceClosedReply = $this->postJson('/api/whatsapp/webhook', [
+                'from' => '6281555666777',
+                'name' => 'Rina Pagi',
+                'message' => 'HARGA',
+            ])->assertStatus(200)->json('reply');
+
+            $this->assertStringContainsString('TOKO SEDANG TUTUP SEMENTARA', $forceClosedReply);
+            $this->assertStringContainsString('DAFTAR HARGA', $forceClosedReply);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

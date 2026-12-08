@@ -944,17 +944,20 @@ class WhatsAppBotService
 
     protected function reply(string $phone, ?int $orderId, string $text, array $extra = []): array
     {
+        $closedBanner = Setting::current()->closedBannerForBot();
+        $finalText = $closedBanner ? "{$closedBanner}\n\n──────────────────\n\n{$text}" : $text;
+
         ChatLog::create([
             'phone' => $phone,
             'sender_name' => 'Bot',
             'direction' => 'OUT',
-            'message' => $text,
+            'message' => $finalText,
             'print_order_id' => $orderId,
         ]);
 
         return array_merge([
             'ok' => true,
-            'reply' => $text,
+            'reply' => $finalText,
         ], $extra);
     }
 }

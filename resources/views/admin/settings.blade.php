@@ -104,8 +104,8 @@
                        class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
             </div>
             <div>
-                <label for="business_hours" class="block font-semibold text-[#141619] mb-1.5">Jam Operasional</label>
-                <input id="business_hours" type="text" name="business_hours" value="{{ old('business_hours', $setting->business_hours) }}"
+                <label for="business_hours" class="block font-semibold text-[#141619] mb-1.5">Teks Jam Operasional (Tampilan)</label>
+                <input id="business_hours" type="text" name="business_hours" value="{{ old('business_hours', $setting->business_hours) }}" placeholder="07.00 - 21.00 WIB"
                        class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
             </div>
             <div>
@@ -129,6 +129,70 @@
                 </div>
                 <input id="store_maps_url" type="url" name="store_maps_url" value="{{ old('store_maps_url', $setting->store_maps_url) }}" placeholder="https://maps.app.goo.gl/..."
                        class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+            </div>
+        </div>
+
+        <!-- Jadwal Buka & Tutup Otomatis (WIB) -->
+        @php
+            $storeOpenNow = $setting->isStoreOpen();
+            $selectedDays = old('open_days', $setting->open_days ?? [1, 2, 3, 4, 5, 6, 7]);
+            if (! is_array($selectedDays)) {
+                $selectedDays = [1, 2, 3, 4, 5, 6, 7];
+            }
+            $selectedDays = array_map('intval', $selectedDays);
+        @endphp
+        <div class="pt-4 border-t border-[#EFECE5] space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-[#141619]">Jadwal Buka &amp; Info Tutup Otomatis (WIB)</h3>
+                    <p class="text-[11px] text-[#575B64]">Di luar jam/hari buka, Bot WA tetap menerima file &amp; antrean dengan menyertakan pemberitahuan toko sedang tutup.</p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border self-start sm:self-auto {{ $storeOpenNow ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200' }}">
+                    <span class="w-2 h-2 rounded-full {{ $storeOpenNow ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
+                    <span>Status Sekarang: {{ $storeOpenNow ? 'Sedang Buka' : ($setting->is_force_closed ? 'Tutup Sementara' : 'Di Luar Jam Buka') }}</span>
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div class="sm:col-span-3">
+                    <label for="open_time" class="block font-semibold text-[#141619] mb-1.5">Jam Buka (WIB)</label>
+                    <input id="open_time" type="time" name="open_time" value="{{ old('open_time', $setting->open_time ?: '07:00') }}"
+                           class="w-full min-h-[40px] px-3 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+                </div>
+                <div class="sm:col-span-3">
+                    <label for="close_time" class="block font-semibold text-[#141619] mb-1.5">Jam Tutup (WIB)</label>
+                    <input id="close_time" type="time" name="close_time" value="{{ old('close_time', $setting->close_time ?: '21:00') }}"
+                           class="w-full min-h-[40px] px-3 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+                </div>
+                <div class="sm:col-span-6">
+                    <span class="block font-semibold text-[#141619] mb-1.5">Hari Operasional</span>
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach ([1 => 'Sen', 2 => 'Sel', 3 => 'Rab', 4 => 'Kam', 5 => 'Jum', 6 => 'Sab', 7 => 'Min'] as $dNum => $dLabel)
+                            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[11px] font-semibold text-[#141619] cursor-pointer select-none">
+                                <input type="checkbox" name="open_days[]" value="{{ $dNum }}" @checked(in_array($dNum, $selectedDays, true))
+                                       class="w-3.5 h-3.5 rounded border-[#DBD8CE] text-[#141619] focus:ring-[#141619]">
+                                <span>{{ $dLabel }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+                <label class="sm:col-span-4 flex items-center justify-between gap-3 p-3 rounded-lg bg-[#F8F7F3] border border-[#E3E1DA] cursor-pointer select-none">
+                    <div>
+                        <span class="block font-semibold text-[#141619]">Tutup Sementara (Manual)</span>
+                        <span class="block text-[10px] text-[#717680]">Aktifkan saat libur / istirahat mendadak.</span>
+                    </div>
+                    <input type="checkbox" name="is_force_closed" value="1" @checked(old('is_force_closed', $setting->is_force_closed))
+                           class="w-4 h-4 rounded border-[#DBD8CE] text-[#141619] focus:ring-[#141619] shrink-0">
+                </label>
+                <div class="sm:col-span-8">
+                    <label for="closed_notice" class="block font-semibold text-[#141619] mb-1">Pesan Tambahan Saat Tutup (Opsional)</label>
+                    <input id="closed_notice" type="text" name="closed_notice" value="{{ old('closed_notice', $setting->closed_notice) }}"
+                           placeholder="Pesanan & file Anda tetap kami terima untuk antrean dan akan segera diproses saat toko buka kembali."
+                           class="w-full min-h-[40px] px-3 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+                </div>
             </div>
         </div>
 

@@ -57,9 +57,13 @@
                 </div>
             </a>
 
-            <div class="hidden sm:flex items-center gap-2 text-xs text-[#575B64] shrink-0">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>Layanan Cetak Online</span>
+            @php $storeOpenNow = $setting->isStoreOpen(); @endphp
+            <div class="flex items-center gap-2 text-xs shrink-0">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-semibold {{ $storeOpenNow ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800' }}">
+                    <span class="w-2 h-2 rounded-full {{ $storeOpenNow ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
+                    <span class="hidden sm:inline">{{ $storeOpenNow ? 'Toko Sedang Buka' : 'Sedang Tutup (Tetap Terima Antrean)' }}</span>
+                    <span class="sm:hidden">{{ $storeOpenNow ? 'Buka' : 'Tutup' }}</span>
+                </span>
             </div>
         </div>
     </header>
@@ -116,6 +120,18 @@
                     </div>
                 </div>
             </div>
+
+            @if (! $storeOpenNow)
+                <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <strong class="font-bold">{{ $setting->is_force_closed ? 'Toko sedang tutup sementara.' : 'Saat ini di luar jam operasional (' . $setting->operationalHoursLabel() . ').' }}</strong>
+                        <span class="text-amber-900">{{ $setting->closedNoticeText() }}</span>
+                    </div>
+                    <span class="font-mono text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-900 shrink-0 w-fit">
+                        {{ $setting->operationalHoursLabel() }}
+                    </span>
+                </div>
+            @endif
 
             @if ($waNumber === '')
                 <div id="wa-setup-notice" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">

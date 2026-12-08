@@ -29,6 +29,12 @@ class AdminSettingController extends Controller
             'store_name' => ['required', 'string', 'max:100'],
             'store_tagline' => ['nullable', 'string', 'max:150'],
             'business_hours' => ['nullable', 'string', 'max:100'],
+            'open_time' => ['nullable', 'date_format:H:i'],
+            'close_time' => ['nullable', 'date_format:H:i'],
+            'open_days' => ['nullable', 'array'],
+            'open_days.*' => ['integer', 'between:1,7'],
+            'is_force_closed' => ['nullable', 'boolean'],
+            'closed_notice' => ['nullable', 'string', 'max:300'],
             'store_address' => ['nullable', 'string', 'max:255'],
             'store_maps_url' => ['nullable', 'url:http,https', 'max:500'],
             'admin_whatsapp' => ['nullable', 'string', 'max:30'],
@@ -60,11 +66,21 @@ class AdminSettingController extends Controller
             ];
         }
 
+        $openDays = array_values(array_unique(array_map('intval', (array) ($validated['open_days'] ?? []))));
+        if (empty($openDays)) {
+            $openDays = [1, 2, 3, 4, 5, 6, 7];
+        }
+
         $setting = Setting::current();
         $data = [
             'store_name' => $validated['store_name'],
             'store_tagline' => $validated['store_tagline'] ?? null,
             'business_hours' => $validated['business_hours'] ?? null,
+            'open_time' => $validated['open_time'] ?? ($setting->open_time ?: '07:00'),
+            'close_time' => $validated['close_time'] ?? ($setting->close_time ?: '21:00'),
+            'open_days' => $openDays,
+            'is_force_closed' => $request->boolean('is_force_closed'),
+            'closed_notice' => $validated['closed_notice'] ?? null,
             'store_address' => $validated['store_address'] ?? null,
             'store_maps_url' => $validated['store_maps_url'] ?? null,
             'admin_whatsapp' => $validated['admin_whatsapp'] ?? null,
