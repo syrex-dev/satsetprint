@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Setting;
+use App\Services\WhatsAppBotService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+
+class AdminSettingController extends Controller
+{
+    public function index(): View
+    {
+        return view('admin.settings', [
+            'setting' => Setting::current(),
+            'webhookUrl' => url('/api/whatsapp/webhook'),
+            'daemonUrl' => config('satset.whatsapp.daemon_url'),
+        ]);
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'store_name' => ['required', 'string', 'max:100'],
+            'store_tagline' => ['nullable', 'string', 'max:150'],
+            'business_hours' => ['nullable', 'string', 'max:100'],
+            'store_address' => ['nullable', 'string', 'max:255'],
+            'admin_whatsapp' => ['nullable', 'string', 'max:30'],
+            'bank_account_info' => ['nullable', 'string', 'max:500'],
+            'telegram_chat_id' => ['nullable', 'string', 'max:255'],
+            'telegram_bot_token' => ['nullable', 'string', 'max:255'],
+            'qris_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'remove_qris' => ['nullable', 'boolean'],
+        ]);
+
+        $setting = Setting::current();
+        $data = [
+            'store_name' => $validated['store_name'],
+            'store_tagline' => $validated['store_tagline'] ?? null,
+            'business_hours' => $validated['business_hours'] ?? null,
+            'store_address' => $validated['store_address'] ?? null,
+            'admin_whatsapp' => $validated['admin_whatsapp'] ?? null,
+            'bank_account_info' => $validated['bank_account_info'] ?? null,
+            'telegram_chat_id' => $validated['telegram_chat_id'] ?? null,
+            'whatsapp_auto_reply' => $request->boolean('whatsapp_auto_reply'),
+            'whatsapp_status_notify' => $request->boolean('whatsapp_status_notify'),
+            'telegram_notify_active' => $request->boolean('telegram_notify_active'),
+        ];
+
+        if ($request->boolean('remove_qris') && $setting->qris_image_path) {
+            Storage::disk('public')->delete($setting->qris_image_path);
+            $data['qris_image_path'] = null;
+        }
+
+        if ($request->hasFile('qris_image')) {
+            if ($setting->qris_image_path) {
+                Storage::disk('public')->delete($setting->qris_image_path);
+            }
+            $data['qris_image_path'] = $request->file('qris_image')->store('qris', 'public');
+        }
+
+        $rawToken = trim((string) ($validated['telegram_bot_token'] ?? ''));
+        if ($rawToken !== '' && ! str_contains($rawToken, '•')) {
+            $data['telegram_bot_token'] = $rawToken;
+        }
+
+        $setting->update($data);
+
+        return back()->with('success', 'Pengaturan Sat Set Print berhasil disimpan.');
+    }
+
+    public function whatsappStatus(WhatsAppBotService $waBot): JsonResponse
+    {
+        return response()->json($waBot->getStatus());
+    }
+
+    public function whatsappQr(WhatsAppBotService $waBot): JsonResponse
+    {
+        return response()->json($waBot->getQr());
+    }
+
+    public function whatsappLogout(WhatsAppBotService $waBot): JsonResponse
+    {
+        return response()->json($waBot->logout());
+    }
+
+    public function whatsappTest(Request $request, WhatsAppBotService $waBot): JsonResponse
+    {
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'max:30'],
+            'message' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $setting = Setting::current();
+        $msg = $validated['message'] ?: "*[TEST SAT SET PRINT]*\nBot WhatsApp {$setting->store_name} terhubung normal.";
+        $res = $waBot->sendTextMessage($validated['phone'], $msg);
+
+        return response()->json($res, ! empty($res['ok']) ? 200 : 400);
+    }
+}

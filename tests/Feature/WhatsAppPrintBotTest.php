@@ -1,0 +1,235 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Models\PrintOrder;
+use App\Models\PrintTariff;
+use App\Models\Setting;
+use App\Models\WaChatSession;
+use Database\Seeders\PrintTariffSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class WhatsAppPrintBotTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+        Storage::fake('public');
+
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        Setting::current()->update([
+            'store_name' => 'Sat Set Print Test',
+            'whatsapp_bot_active' => true,
+            'whatsapp_auto_reply' => true,
+            'whatsapp_status_notify' => true,
+            'bank_account_info' => 'BCA 123456 a.n Sat Set Print',
+        ]);
+
+        $this->seed(PrintTariffSeeder::class);
+    }
+
+    protected function sampleTwoPagePdf(): string
+    {
+        return "%PDF-1.4\n"
+            ."1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+            ."2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n"
+            ."3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >> endobj\n"
+            ."4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >> endobj\n"
+            ."xref\n0 5\n0000000000 65535 f \n"
+            ."trailer << /Size 5 /Root 1 0 R >>\nstartxref\n0\n%%EOF";
+    }
+
+    public function test_webhook_returns_greeting_menu_and_tariff_list(): void
+    {
+        $menu = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628123456789',
+            'name' => 'Andi',
+            'message' => 'Halo',
+        ]);
+
+        $menu->assertStatus(200);
+        $this->assertStringContainsString('[1] Kirim File & Order Print', $menu->json('reply'));
+        $this->assertStringContainsString('[4] Chat dengan Admin', $menu->json('reply'));
+
+        $prices = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628123456789',
+            'name' => 'Andi',
+            'message' => 'harga',
+        ]);
+
+        $prices->assertStatus(200);
+        $this->assertStringContainsString('Print Hitam Putih A4', $prices->json('reply'));
+        $this->assertStringContainsString('Rp 500', $prices->json('reply'));
+    }
+
+    public function test_buyer_can_upload_pdf_specify_options_and_submit_payment_proof(): void
+    {
+        $pdfFile = UploadedFile::fake()->createWithContent('skripsi-bab1.pdf', $this->sampleTwoPagePdf());
+
+        $uploadRes = $this->post('/api/whatsapp/webhook', [
+            'from' => '628129876543',
+            'name' => 'Budi',
+            'message' => '',
+            'media_type' => 'document',
+            'media' => $pdfFile,
+        ]);
+
+        $uploadRes->assertStatus(200);
+        $this->assertStringContainsString('FILE DITERIMA', $uploadRes->json('reply'));
+        $this->assertStringContainsString('2', $uploadRes->json('reply'));
+
+        $order = PrintOrder::where('customer_phone', '628129876543')->firstOrFail();
+        $this->assertSame(OrderStatus::DRAFT, $order->status);
+        $this->assertSame(2, $order->total_pages);
+
+        // Customer picks options: Color A4, 2 copies, Jilid Lakban
+        $optionRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628129876543',
+            'name' => 'Budi',
+            'message' => 'WARNA A4 2 JILID',
+        ]);
+
+        $optionRes->assertStatus(200);
+        $this->assertStringContainsString('RINGKASAN ORDER', $optionRes->json('reply'));
+        $this->assertStringContainsString('Rp 12.000', $optionRes->json('reply'));
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::PENDING_CONFIRMATION, $order->status);
+        $this->assertSame(12000, $order->estimated_price);
+        $this->assertSame('COLOR', $order->color_mode);
+        $this->assertSame('LAKBAN', $order->binding_type);
+        $this->assertSame(2, $order->copies);
+
+        // Customer sends transfer proof image
+        $proof = UploadedFile::fake()->image('bukti-tf.jpg');
+        $proofRes = $this->post('/api/whatsapp/webhook', [
+            'from' => '628129876543',
+            'name' => 'Budi',
+            'message' => 'sudah transfer kak',
+            'media_type' => 'image',
+            'media' => $proof,
+        ]);
+
+        $proofRes->assertStatus(200);
+        $this->assertStringContainsString('BUKTI PEMBAYARAN DITERIMA', $proofRes->json('reply'));
+
+        $order->refresh();
+        $this->assertSame(PaymentStatus::WAITING_VERIFICATION, $order->payment_status);
+        $this->assertNotNull($order->payment_proof_path);
+    }
+
+    public function test_human_handoff_pauses_bot_and_resumes_cleanly(): void
+    {
+        $handoff = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628111222333',
+            'name' => 'Siti',
+            'message' => 'chat dengan admin',
+        ]);
+
+        $handoff->assertStatus(200);
+        $handoff->assertJson(['ok' => true, 'handoff' => true]);
+        $this->assertStringContainsString('terhubung dengan *Admin Sat Set Print Test*', $handoff->json('reply'));
+
+        // Follow-up stays silent
+        $followUp = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628111222333',
+            'name' => 'Siti',
+            'message' => 'halo kak mau custom ukuran banner',
+        ]);
+
+        $followUp->assertStatus(200);
+        $followUp->assertJson(['ok' => true, 'reply' => null, 'handoff' => true]);
+
+        // Admin manually resumes via /bot
+        $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628111222333',
+            'message' => '/bot',
+            'from_admin' => true,
+        ])->assertStatus(200);
+
+        $session = WaChatSession::where('phone', '628111222333')->firstOrFail();
+        $this->assertFalse($session->isHumanHandoffActive());
+    }
+
+    public function test_bot_does_not_misread_gsm_or_two_sided_as_copies(): void
+    {
+        $pdfFile = UploadedFile::fake()->createWithContent('makalah.pdf', $this->sampleTwoPagePdf());
+
+        $this->post('/api/whatsapp/webhook', [
+            'from' => '628199988877',
+            'name' => 'Tono',
+            'message' => '',
+            'media_type' => 'document',
+            'media' => $pdfFile,
+        ])->assertStatus(200);
+
+        $res = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628199988877',
+            'name' => 'Tono',
+            'message' => 'A4 warna kertas 80 gsm 2 sisi',
+        ]);
+
+        $res->assertStatus(200);
+
+        $order = PrintOrder::where('customer_phone', '628199988877')->firstOrFail();
+        $this->assertSame(1, $order->copies);
+        $this->assertSame('COLOR', $order->color_mode);
+        $this->assertSame('A4', $order->paper_size);
+    }
+
+    public function test_bot_handles_campus_delivery_for_poltekmi_and_polman_majalengka(): void
+    {
+        PrintTariff::where('code', 'DELIVERY_POLTEKMI')->update(['price' => 2000]);
+
+        $pdf1 = UploadedFile::fake()->createWithContent('tugas.pdf', $this->sampleTwoPagePdf());
+        $this->post('/api/whatsapp/webhook', [
+            'from' => '6281333444555',
+            'name' => 'Raka',
+            'message' => 'BW A4 1 ANTAR POLTEKMI - Gedung A',
+            'media_type' => 'document',
+            'media' => $pdf1,
+        ])->assertStatus(200);
+
+        $poltekmiOrder = PrintOrder::where('customer_phone', '6281333444555')->firstOrFail();
+        $this->assertSame('DELIVERY', $poltekmiOrder->pickup_method);
+        $this->assertSame('POLTEKMI', $poltekmiOrder->delivery_campus);
+        $this->assertSame(2000, $poltekmiOrder->delivery_fee);
+        $this->assertSame(3000, $poltekmiOrder->estimated_price); // 2*500 + 2000
+        $this->assertStringContainsString('Gedung A', (string) $poltekmiOrder->delivery_address);
+
+        // Second flow: buyer says ANTAR first without campus, then replies with Polman Majalengka
+        $pdf2 = UploadedFile::fake()->createWithContent('modul.pdf', $this->sampleTwoPagePdf());
+        $this->post('/api/whatsapp/webhook', [
+            'from' => '6281444555666',
+            'name' => 'Nadia',
+            'message' => 'BW A4 1 ANTAR',
+            'media_type' => 'document',
+            'media' => $pdf2,
+        ])->assertStatus(200);
+
+        $locRes = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '6281444555666',
+            'name' => 'Nadia',
+            'message' => 'Polman Majalengka - Lobby Bengkel',
+        ]);
+        $locRes->assertStatus(200);
+        $this->assertStringContainsString('Politeknik Manufaktur Bandung', $locRes->json('reply'));
+
+        $polmanOrder = PrintOrder::where('customer_phone', '6281444555666')->firstOrFail();
+        $this->assertSame('POLMAN', $polmanOrder->delivery_campus);
+        $this->assertStringContainsString('Lobby Bengkel', (string) $polmanOrder->delivery_address);
+    }
+}

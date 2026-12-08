@@ -1,0 +1,449 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Models\PrintFile;
+use App\Models\PrintOrder;
+use App\Models\PrintTariff;
+use App\Models\Setting;
+use App\Models\User;
+use App\Models\WaChatSession;
+use Database\Seeders\PrintTariffSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AdminDashboardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+        $this->seed(PrintTariffSeeder::class);
+
+        Setting::current()->update([
+            'store_name' => 'Sat Set Print',
+            'whatsapp_bot_active' => true,
+            'whatsapp_status_notify' => true,
+        ]);
+    }
+
+    public function test_guest_is_redirected_to_login(): void
+    {
+        $this->get('/admin')->assertRedirect('/login');
+    }
+
+    public function test_admin_can_view_dashboard_update_order_status_and_download_file(): void
+    {
+        $admin = User::factory()->create();
+
+        Http::fake([
+            'http://127.0.0.1:3200/send' => Http::response(['ok' => true], 200),
+        ]);
+
+        $order = PrintOrder::create([
+            'order_code' => 'SSP-261208-001',
+            'customer_name' => 'Rina',
+            'customer_phone' => '628123450001',
+            'paper_size' => 'A4',
+            'color_mode' => 'BW',
+            'copies' => 1,
+            'total_pages' => 10,
+            'estimated_price' => 5000,
+            'status' => OrderStatus::QUEUED,
+            'payment_status' => PaymentStatus::UNPAID,
+        ]);
+
+        Storage::disk('local')->put('print-files/SSP-261208-001/doc.pdf', '%PDF-1.4 sample');
+        $file = PrintFile::create([
+            'print_order_id' => $order->id,
+            'original_name' => 'tugas-akhir.pdf',
+            'stored_path' => 'print-files/SSP-261208-001/doc.pdf',
+            'mime_type' => 'application/pdf',
+            'extension' => 'pdf',
+            'file_size' => 15,
+            'page_count' => 10,
+        ]);
+
+        $this->actingAs($admin)->get('/admin')->assertStatus(200)->assertSee('SSP-261208-001');
+        $this->actingAs($admin)->get("/admin/orders/{$order->id}")->assertStatus(200)->assertSee('tugas-akhir.pdf');
+        $this->actingAs($admin)->get("/admin/files/{$file->id}/download")->assertStatus(200);
+
+        // Update status to READY -> triggers WA notification
+        $this->actingAs($admin)->post("/admin/orders/{$order->id}/status", [
+            'status' => 'READY',
+            'notify_wa' => true,
+        ])->assertRedirect();
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::READY, $order->status);
+
+        Http::assertSent(fn ($req) => str_contains($req->url(), '/send')
+            && $req['to'] === '628123450001'
+            && str_contains($req['message'], 'SIAP DIAMBIL'));
+    }
+
+    public function test_admin_can_reply_in_chat_monitor_and_resume_bot(): void
+    {
+        $admin = User::factory()->create();
+
+        Http::fake([
+            'http://127.0.0.1:3200/send' => Http::response(['ok' => true], 200),
+        ]);
+
+        $session = WaChatSession::create([
+            'phone' => '628555666777',
+            'customer_name' => 'Doni',
+            'state' => 'HUMAN_HANDOFF',
+            'handoff_until' => now()->addHours(2),
+            'last_message_at' => now(),
+        ]);
+
+        $this->actingAs($admin)->get('/admin/chats')->assertStatus(200)->assertSee('Doni');
+
+        $this->actingAs($admin)->post("/admin/chats/{$session->id}/reply", [
+            'message' => 'Siap kak, ini sedang kami bantu edit marginnya.',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post("/admin/chats/{$session->id}/resume-bot")->assertRedirect();
+        $session->refresh();
+        $this->assertFalse($session->isHumanHandoffActive());
+    }
+
+    public function test_updating_total_pages_recalculates_estimated_price_and_manual_order_and_receipt_work(): void
+    {
+        $admin = User::factory()->create();
+
+        // Create manual walk-in order with 2 pages
+        $pdf = UploadedFile::fake()->createWithContent(
+            'nota-uji.pdf',
+            "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R >> endobj\n4 0 obj << /Type /Page /Parent 2 0 R >> endobj\n%%EOF"
+        );
+
+        $this->actingAs($admin)->post('/admin/orders', [
+            'customer_name' => 'Walkin User',
+            'customer_phone' => '',
+            'paper_size' => 'A4',
+            'color_mode' => 'BW',
+            'copies' => 1,
+            'binding_type' => 'NONE',
+            'pickup_method' => 'PICKUP',
+            'status' => 'QUEUED',
+            'payment_status' => 'UNPAID',
+            'files' => [$pdf],
+        ])->assertRedirect();
+
+        $order = PrintOrder::where('customer_name', 'Walkin User')->firstOrFail();
+        $this->assertSame('WALKIN', $order->customer_phone);
+
+        // Admin manually corrects total_pages to 10 (e.g. DOCX estimate) -> price must recalculate (10 * 500 = 5000)
+        $this->actingAs($admin)->post("/admin/orders/{$order->id}/details", [
+            'paper_size' => 'A4',
+            'color_mode' => 'BW',
+            'copies' => 1,
+            'binding_type' => 'NONE',
+            'pickup_method' => 'PICKUP',
+            'total_pages' => 10,
+        ])->assertRedirect();
+
+        $order->refresh();
+        $this->assertSame(10, $order->total_pages);
+        $this->assertSame(5000, $order->estimated_price);
+
+        // Receipt renders
+        $this->actingAs($admin)->get("/admin/orders/{$order->id}/receipt")
+            ->assertStatus(200)
+            ->assertSee($order->order_code);
+
+        // Public tracker shows order status without exposing phone
+        $this->get('/?code='.$order->order_code)
+            ->assertStatus(200)
+            ->assertSee($order->order_code)
+            ->assertSee('Antre Print');
+    }
+
+    public function test_preview_non_inline_file_forces_download_and_webhook_rejects_unsafe_files(): void
+    {
+        $admin = User::factory()->create();
+
+        $order = PrintOrder::create([
+            'order_code' => 'SSP-261208-099',
+            'customer_name' => 'Budi',
+            'customer_phone' => '628123450099',
+            'status' => OrderStatus::QUEUED,
+            'payment_status' => PaymentStatus::UNPAID,
+        ]);
+
+        Storage::disk('local')->put('print-files/SSP-261208-099/payload.html', '<script>alert(1)</script>');
+        $file = PrintFile::create([
+            'print_order_id' => $order->id,
+            'original_name' => 'payload.html',
+            'stored_path' => 'print-files/SSP-261208-099/payload.html',
+            'mime_type' => 'text/html',
+            'extension' => 'html',
+            'file_size' => 25,
+            'page_count' => 1,
+        ]);
+
+        $res = $this->actingAs($admin)->get("/admin/files/{$file->id}/preview");
+        $res->assertStatus(200);
+        $this->assertStringContainsString('attachment', (string) $res->headers->get('content-disposition'));
+
+        // Webhook rejects HTML file upload
+        $badUpload = UploadedFile::fake()->createWithContent('evil.html', '<html><script>alert(1)</script></html>');
+        $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628123450099',
+            'name' => 'Budi',
+            'media_type' => 'document',
+            'media' => $badUpload,
+        ])->assertStatus(422);
+    }
+
+    public function test_destroy_file_recalculates_order_and_destroy_order_cleans_payment_proof(): void
+    {
+        $admin = User::factory()->create();
+        Storage::fake('public');
+
+        $order = PrintOrder::create([
+            'order_code' => 'SSP-261208-055',
+            'customer_name' => 'Dina',
+            'customer_phone' => '628123450055',
+            'paper_size' => 'A4',
+            'color_mode' => 'BW',
+            'copies' => 1,
+            'status' => OrderStatus::PENDING_CONFIRMATION,
+            'payment_status' => PaymentStatus::WAITING_VERIFICATION,
+            'payment_proof_path' => 'payment-proofs/proof.jpg',
+        ]);
+
+        Storage::disk('public')->put('payment-proofs/proof.jpg', 'fake-image');
+        Storage::disk('local')->put('print-files/SSP-261208-055/a.pdf', 'a');
+        Storage::disk('local')->put('print-files/SSP-261208-055/b.pdf', 'b');
+
+        $fileA = PrintFile::create([
+            'print_order_id' => $order->id,
+            'original_name' => 'a.pdf',
+            'stored_path' => 'print-files/SSP-261208-055/a.pdf',
+            'mime_type' => 'application/pdf',
+            'extension' => 'pdf',
+            'file_size' => 10,
+            'page_count' => 4,
+        ]);
+
+        $fileB = PrintFile::create([
+            'print_order_id' => $order->id,
+            'original_name' => 'b.pdf',
+            'stored_path' => 'print-files/SSP-261208-055/b.pdf',
+            'mime_type' => 'application/pdf',
+            'extension' => 'pdf',
+            'file_size' => 10,
+            'page_count' => 6,
+        ]);
+
+        // Dashboard verification filter shows the order
+        $this->actingAs($admin)->get('/admin?status=WAITING_VERIFICATION')
+            ->assertStatus(200)
+            ->assertSee('SSP-261208-055');
+
+        // Delete fileA -> 6 pages left -> Rp 3.000
+        $this->actingAs($admin)->delete("/admin/orders/{$order->id}/files/{$fileA->id}")->assertRedirect();
+        Storage::disk('local')->assertMissing('print-files/SSP-261208-055/a.pdf');
+
+        $order->refresh();
+        $this->assertSame(6, $order->total_pages);
+        $this->assertSame(3000, $order->estimated_price);
+
+        // Destroy whole order -> cleans up fileB and public payment proof
+        $this->actingAs($admin)->delete("/admin/orders/{$order->id}")->assertRedirect('/admin');
+        Storage::disk('local')->assertMissing('print-files/SSP-261208-055/b.pdf');
+        Storage::disk('public')->assertMissing('payment-proofs/proof.jpg');
+    }
+
+    public function test_reports_account_settings_and_login_rate_limiting(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'operator@satsetprint.local',
+            'password' => bcrypt('secret1234'),
+        ]);
+
+        PrintOrder::create([
+            'order_code' => 'SSP-261208-077',
+            'customer_name' => 'Eko',
+            'customer_phone' => '628123450077',
+            'total_pages' => 10,
+            'estimated_price' => 5000,
+            'status' => OrderStatus::COMPLETED,
+            'payment_status' => PaymentStatus::PAID,
+        ]);
+
+        // Reports index + CSV export
+        $this->actingAs($admin)->get('/admin/reports?period=today')
+            ->assertStatus(200)
+            ->assertSee('SSP-261208-077');
+
+        $csv = $this->actingAs($admin)->get('/admin/reports/export?period=today');
+        $csv->assertStatus(200);
+        $this->assertStringContainsString('text/csv', (string) $csv->headers->get('content-type'));
+
+        // Account profile & password update
+        $this->actingAs($admin)->get('/admin/account')->assertStatus(200);
+        $this->actingAs($admin)->post('/admin/account/profile', [
+            'name' => 'Operator Utama',
+            'email' => 'operator@satsetprint.local',
+        ])->assertRedirect();
+        $this->assertSame('Operator Utama', $admin->fresh()->name);
+
+        $this->actingAs($admin)->post('/admin/account/password', [
+            'current_password' => 'secret1234',
+            'password' => 'newpass1234',
+            'password_confirmation' => 'newpass1234',
+        ])->assertRedirect();
+
+        // Login rate limiter after 5 failed attempts
+        $this->actingAs($admin)->post('/logout');
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', [
+                'email' => 'throttle@satsetprint.local',
+                'password' => 'wrong-pass',
+            ])->assertSessionHasErrors('email');
+        }
+        $limited = $this->post('/login', [
+            'email' => 'throttle@satsetprint.local',
+            'password' => 'wrong-pass',
+        ]);
+        $limited->assertSessionHasErrors('email');
+        $this->assertStringContainsString('Terlalu banyak percobaan masuk', session('errors')->first('email'));
+    }
+
+    public function test_admin_can_create_filter_and_notify_campus_delivery_order(): void
+    {
+        $admin = User::factory()->create();
+
+        Http::fake([
+            'http://127.0.0.1:3200/send' => Http::response(['ok' => true], 200),
+        ]);
+
+        $this->actingAs($admin)->post('/admin/orders', [
+            'customer_name' => 'Fajar Mahasiswa',
+            'customer_phone' => '081234000111',
+            'paper_size' => 'A4',
+            'color_mode' => 'BW',
+            'copies' => 1,
+            'binding_type' => 'NONE',
+            'pickup_method' => 'DELIVERY',
+            'delivery_campus' => 'POLMAN',
+            'delivery_address' => 'Pos Satpam Utama',
+            'delivery_fee' => 2500,
+            'manual_pages' => 4,
+            'status' => 'QUEUED',
+            'payment_status' => 'UNPAID',
+        ])->assertRedirect();
+
+        $order = PrintOrder::where('customer_name', 'Fajar Mahasiswa')->firstOrFail();
+        $this->assertSame('DELIVERY', $order->pickup_method);
+        $this->assertSame('POLMAN', $order->delivery_campus);
+        $this->assertSame(2500, $order->delivery_fee);
+        $this->assertSame(4500, $order->estimated_price); // 4*500 + 2500
+
+        // Dashboard filter DELIVERY shows this order
+        $this->actingAs($admin)->get('/admin?status=DELIVERY')
+            ->assertStatus(200)
+            ->assertSee($order->order_code)
+            ->assertSee('Polman Majalengka');
+
+        // Receipt & public tracker display campus info
+        $this->actingAs($admin)->get("/admin/orders/{$order->id}/receipt")
+            ->assertStatus(200)
+            ->assertSee('Politeknik Manufaktur Bandung (Majalengka)')
+            ->assertSee('Pos Satpam Utama');
+
+        $this->get('/?code='.$order->order_code)
+            ->assertStatus(200)
+            ->assertSee('Politeknik Manufaktur Bandung (Majalengka)');
+
+        // Status READY sends SIAP DIANTAR notification
+        $this->actingAs($admin)->post("/admin/orders/{$order->id}/status", [
+            'status' => 'READY',
+            'notify_wa' => true,
+        ])->assertRedirect();
+
+        Http::assertSent(fn ($req) => str_contains($req->url(), '/send')
+            && str_contains($req['message'], 'SIAP DIANTAR')
+            && str_contains($req['message'], 'Politeknik Manufaktur Bandung'));
+    }
+
+    public function test_prune_files_command_and_webhook_secret_header_work(): void
+    {
+        $oldOrder = PrintOrder::create([
+            'order_code' => 'SSP-261101-001',
+            'customer_name' => 'Lama',
+            'customer_phone' => '628111111111',
+            'status' => OrderStatus::COMPLETED,
+            'payment_status' => PaymentStatus::PAID,
+        ]);
+        PrintOrder::whereKey($oldOrder->id)->update(['updated_at' => now()->subDays(45)]);
+
+        Storage::disk('local')->put('print-files/SSP-261101-001/old.pdf', '%PDF-1.4');
+        PrintFile::create([
+            'print_order_id' => $oldOrder->id,
+            'original_name' => 'old.pdf',
+            'stored_path' => 'print-files/SSP-261101-001/old.pdf',
+            'mime_type' => 'application/pdf',
+            'extension' => 'pdf',
+            'file_size' => 8,
+            'page_count' => 1,
+        ]);
+
+        $this->artisan('satset:prune-files --days=30')->assertExitCode(0);
+        Storage::disk('local')->assertMissing('print-files/SSP-261101-001/old.pdf');
+
+        // Webhook secret via header
+        config(['satset.whatsapp.webhook_secret' => 'rahasia-prod']);
+        $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628111111111',
+            'message' => 'halo',
+        ])->assertStatus(401);
+
+        $this->withHeaders(['X-Webhook-Secret' => 'rahasia-prod'])
+            ->postJson('/api/whatsapp/webhook', [
+                'from' => '628111111111',
+                'message' => 'halo',
+            ])->assertStatus(200);
+    }
+
+    public function test_admin_can_bulk_update_multiple_tariffs_at_once(): void
+    {
+        $admin = User::factory()->create();
+        $poltekmi = PrintTariff::where('code', 'DELIVERY_POLTEKMI')->firstOrFail();
+        $polman = PrintTariff::where('code', 'DELIVERY_POLMAN')->firstOrFail();
+
+        $this->actingAs($admin)->get('/admin/tariffs')->assertStatus(200);
+
+        $this->actingAs($admin)->patch('/admin/tariffs', [
+            'tariffs' => [
+                $poltekmi->id => [
+                    'name' => $poltekmi->name,
+                    'price' => 2000,
+                    'unit_label' => 'order',
+                    'is_active' => '1',
+                ],
+                $polman->id => [
+                    'name' => $polman->name,
+                    'price' => 3000,
+                    'unit_label' => 'order',
+                    'is_active' => '1',
+                ],
+            ],
+        ])->assertRedirect();
+
+        $this->assertSame(2000, $poltekmi->fresh()->price);
+        $this->assertSame(3000, $polman->fresh()->price);
+    }
+}

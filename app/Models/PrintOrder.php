@@ -1,0 +1,136 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class PrintOrder extends Model
+{
+    protected $fillable = [
+        'order_code',
+        'customer_name',
+        'customer_phone',
+        'paper_size',
+        'color_mode',
+        'copies',
+        'binding_type',
+        'pickup_method',
+        'delivery_campus',
+        'delivery_fee',
+        'delivery_address',
+        'total_pages',
+        'estimated_price',
+        'final_price',
+        'payment_status',
+        'payment_proof_path',
+        'status',
+        'notes',
+        'admin_note',
+        'confirmed_at',
+        'printed_at',
+        'ready_at',
+        'completed_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'copies' => 'integer',
+            'total_pages' => 'integer',
+            'delivery_fee' => 'integer',
+            'estimated_price' => 'integer',
+            'final_price' => 'integer',
+            'status' => OrderStatus::class,
+            'payment_status' => PaymentStatus::class,
+            'confirmed_at' => 'datetime',
+            'printed_at' => 'datetime',
+            'ready_at' => 'datetime',
+            'completed_at' => 'datetime',
+        ];
+    }
+
+    public function files(): HasMany
+    {
+        return $this->hasMany(PrintFile::class);
+    }
+
+    public function chatLogs(): HasMany
+    {
+        return $this->hasMany(ChatLog::class);
+    }
+
+    public function effectivePrice(): int
+    {
+        return (int) ($this->final_price ?? $this->estimated_price ?? 0);
+    }
+
+    public function colorLabel(): string
+    {
+        return $this->color_mode === 'COLOR' ? 'Warna' : 'Hitam Putih';
+    }
+
+    public function bindingLabel(): string
+    {
+        return match ($this->binding_type) {
+            'LAKBAN' => 'Jilid Lakban',
+            'SPIRAL' => 'Jilid Spiral',
+            'LAMINATING' => 'Laminating',
+            default => 'Tanpa Jilid',
+        };
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function campusOptions(): array
+    {
+        return [
+            'POLTEKMI' => 'Politeknik Mardira Indonesia (Majalengka)',
+            'POLMAN' => 'Politeknik Manufaktur Bandung (Majalengka)',
+            'OTHER' => 'Alamat Lain / Ojol',
+        ];
+    }
+
+    public function campusLabel(): string
+    {
+        if ($this->pickup_method !== 'DELIVERY') {
+            return 'Ambil di Toko';
+        }
+
+        return match ($this->delivery_campus) {
+            'POLTEKMI' => 'Politeknik Mardira Indonesia (Majalengka)',
+            'POLMAN' => 'Politeknik Manufaktur Bandung (Majalengka)',
+            'OTHER' => 'Alamat Lain / Ojol',
+            default => 'Antar / Pengiriman',
+        };
+    }
+
+    public function campusShortLabel(): string
+    {
+        if ($this->pickup_method !== 'DELIVERY') {
+            return 'Ambil di Toko';
+        }
+
+        return match ($this->delivery_campus) {
+            'POLTEKMI' => 'Poltekmi Majalengka',
+            'POLMAN' => 'Polman Majalengka',
+            'OTHER' => 'Antar Lainnya',
+            default => 'Antar',
+        };
+    }
+
+    public static function generateOrderCode(): string
+    {
+        $prefix = 'SSP-'.now()->format('ymd').'-';
+        $countToday = static::whereDate('created_at', today())->count() + 1;
+        do {
+            $code = $prefix.str_pad((string) $countToday, 3, '0', STR_PAD_LEFT);
+            $countToday++;
+        } while (static::where('order_code', $code)->exists());
+
+        return $code;
+    }
+}

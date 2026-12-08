@@ -1,0 +1,293 @@
+@extends('layouts.admin')
+
+@section('title', 'Bot WA & Pengaturan')
+
+@section('content')
+    <div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[#141619]">Pengaturan Toko &amp; Bot WhatsApp</h1>
+        <p class="text-xs sm:text-sm text-[#575B64] mt-0.5">Tautkan perangkat WhatsApp Gateway, atur rekening pembayaran, jam operasional, dan alert Telegram.</p>
+    </div>
+
+    <!-- WhatsApp Gateway -->
+    <section class="bg-white border border-[#E3E1DA] rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EFECE5] pb-3.5">
+            <div>
+                <h2 class="text-sm font-bold text-[#141619]">WhatsApp Bot Gateway (Baileys Self-Hosted)</h2>
+                <p class="text-xs text-[#575B64] mt-0.5">Scan QR Code menggunakan aplikasi WhatsApp di ponsel toko. Pemantauan status berjalan otomatis di latar belakang.</p>
+            </div>
+            <span id="wa-status-pill" class="inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold bg-[#F8F7F3] text-[#4B5058] border border-[#DBD8CE]">
+                Memeriksa status...
+            </span>
+        </div>
+
+        <div id="wa-connected-box" class="hidden bg-[#F8F7F3] border border-[#E3E1DA] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <div id="wa-connected-phone" class="font-mono font-bold text-[#141619] text-sm"></div>
+                <div id="wa-connected-name" class="text-xs text-[#575B64] mt-0.5"></div>
+            </div>
+            <div class="grid grid-cols-2 sm:flex gap-2">
+                <button type="button" id="btn-refresh-wa" class="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-white hover:bg-[#EFEDE6] border border-[#DBD8CE] text-xs font-semibold text-[#141619] cursor-pointer transition">
+                    Segarkan Status
+                </button>
+                <button type="button" id="btn-logout-wa" class="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold cursor-pointer transition">
+                    Putuskan Perangkat
+                </button>
+            </div>
+        </div>
+
+        <div id="wa-qr-box" class="hidden flex flex-col sm:flex-row items-center gap-5 bg-[#F8F7F3] border border-[#E3E1DA] rounded-xl p-4 sm:p-5">
+            <div class="w-48 h-48 bg-white border border-[#DBD8CE] rounded-xl p-2.5 flex items-center justify-center shrink-0">
+                <img id="wa-qr-img" src="" alt="QR WhatsApp" class="w-full h-full object-contain hidden">
+                <span id="wa-qr-placeholder" class="text-xs text-[#717680] text-center px-2">Menunggu QR Code dari daemon ({{ $daemonUrl }})...</span>
+            </div>
+            <div class="text-xs text-[#4B5058] space-y-2.5 text-center sm:text-left">
+                <div class="font-bold text-[#141619] text-sm">Langkah Tautkan Nomor WhatsApp</div>
+                <p>1. Pastikan microservice <code class="px-1.5 py-0.5 rounded bg-white border border-[#E3E1DA] font-mono text-[#141619]">wa-service</code> aktif di port <span class="font-mono">3200</span>.</p>
+                <p>2. Di WhatsApp ponsel, buka <strong>Perangkat Tertaut</strong> &rarr; <strong>Tautkan Perangkat</strong> lalu scan QR di samping.</p>
+                <button type="button" id="btn-refresh-qr" class="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#141619] hover:bg-[#272A30] text-white text-xs font-semibold cursor-pointer transition">
+                    Muat Ulang QR
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px] font-mono">
+            <div class="p-3 rounded-lg bg-[#F8F7F3] border border-[#E3E1DA] text-[#141619] break-all">
+                <span class="block text-[#717680] uppercase font-sans font-bold text-[10px] mb-0.5">Daemon Host</span>
+                {{ $daemonUrl }}
+            </div>
+            <div class="p-3 rounded-lg bg-[#F8F7F3] border border-[#E3E1DA] text-[#141619] break-all flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <span class="block text-[#717680] uppercase font-sans font-bold text-[10px] mb-0.5">Webhook Laravel</span>
+                    <span>{{ $webhookUrl }}</span>
+                </div>
+                <button type="button" onclick="copySettingValue('{{ $webhookUrl }}', this)"
+                        class="font-sans px-2 py-1 rounded bg-white border border-[#DBD8CE] hover:bg-[#EFEDE6] text-[10px] font-semibold text-[#141619] shrink-0 cursor-pointer">
+                    Salin
+                </button>
+            </div>
+        </div>
+
+        <div class="p-3 rounded-lg bg-[#F8F7F3] border border-[#E3E1DA] text-[11px] text-[#4B5058]">
+            <span class="font-bold text-[#141619]">Kata kunci bot WA aktif:</span>
+            <span class="font-mono">MENU</span>, <span class="font-mono">HARGA</span>, <span class="font-mono">CEK</span>, <span class="font-mono">CHAT ADMIN</span>, dan <span class="font-mono">/bot</span> (dari WA admin untuk mengaktifkan bot kembali setelah mode manual).
+        </div>
+
+        <!-- Test Send WA -->
+        <div class="pt-3 border-t border-[#EFECE5] flex flex-col sm:flex-row sm:items-center gap-2.5 text-xs">
+            <input id="wa-test-phone" type="text" placeholder="No. WA tujuan tes, misal: 62812..." inputmode="tel"
+                   class="sm:w-60 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+            <button type="button" id="btn-test-wa"
+                    class="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] font-semibold text-[#141619] cursor-pointer transition">
+                Kirim Pesan Tes WA
+            </button>
+            <span id="wa-test-result" class="text-[11px] text-[#575B64]"></span>
+        </div>
+    </section>
+
+    <!-- Store & Notification Form -->
+    <form action="{{ route('admin.settings.update') }}" method="POST" enctype="multipart/form-data" class="bg-white border border-[#E3E1DA] rounded-xl p-4 sm:p-5 space-y-5 text-xs">
+        @csrf
+        <div class="border-b border-[#EFECE5] pb-3">
+            <h2 class="text-sm font-bold text-[#141619]">Profil Toko, Pembayaran &amp; Otomasi</h2>
+            <p class="text-xs text-[#575B64] mt-0.5">Informasi ini dipakai langsung dalam pesan balasan otomatis bot ke pelanggan.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label for="store_name" class="block font-semibold text-[#141619] mb-1.5">Nama Toko</label>
+                <input id="store_name" type="text" name="store_name" value="{{ old('store_name', $setting->store_name) }}" required
+                       class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+            </div>
+            <div>
+                <label for="store_tagline" class="block font-semibold text-[#141619] mb-1.5">Tagline Halaman Publik</label>
+                <input id="store_tagline" type="text" name="store_tagline" value="{{ old('store_tagline', $setting->store_tagline) }}" placeholder="Cetak Dokumen Cepat & Rapi via WhatsApp"
+                       class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+            </div>
+            <div>
+                <label for="business_hours" class="block font-semibold text-[#141619] mb-1.5">Jam Operasional</label>
+                <input id="business_hours" type="text" name="business_hours" value="{{ old('business_hours', $setting->business_hours) }}"
+                       class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+            </div>
+            <div>
+                <label for="admin_whatsapp" class="block font-semibold text-[#141619] mb-1.5">Nomor WA Admin</label>
+                <input id="admin_whatsapp" type="text" name="admin_whatsapp" value="{{ old('admin_whatsapp', $setting->admin_whatsapp) }}" placeholder="62812..." inputmode="tel"
+                       class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+            </div>
+            <div class="sm:col-span-2">
+                <label for="store_address" class="block font-semibold text-[#141619] mb-1.5">Alamat Pengambilan</label>
+                <input id="store_address" type="text" name="store_address" value="{{ old('store_address', $setting->store_address) }}"
+                       class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <div>
+                <label for="bank_account_info" class="block font-semibold text-[#141619] mb-1.5">Info Rekening / Transfer (dikirim otomatis saat order masuk)</label>
+                <textarea id="bank_account_info" name="bank_account_info" rows="3" placeholder="BCA 1234567890 a.n Sat Set Print / DANA 0812..."
+                          class="w-full px-3 py-2.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] placeholder:text-[#8B909B] focus:bg-white focus:outline-none focus:border-[#141619]">{{ old('bank_account_info', $setting->bank_account_info) }}</textarea>
+            </div>
+
+            <div class="space-y-2">
+                <label for="qris_image" class="block font-semibold text-[#141619]">Gambar QRIS Toko (tampil di halaman publik)</label>
+                @if ($setting->qris_image_path)
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-[#F8F7F3] border border-[#E3E1DA]">
+                        <img src="{{ asset('storage/' . $setting->qris_image_path) }}" alt="QRIS" class="w-16 h-16 object-contain rounded bg-white border border-[#DBD8CE]">
+                        <label class="inline-flex items-center gap-2 text-xs text-rose-700 font-semibold cursor-pointer">
+                            <input type="checkbox" name="remove_qris" value="1" class="w-4 h-4 rounded border-rose-300 text-rose-600">
+                            <span>Hapus gambar QRIS</span>
+                        </label>
+                    </div>
+                @endif
+                <input id="qris_image" type="file" name="qris_image" accept=".jpg,.jpeg,.png,.webp"
+                       class="w-full px-3 py-2 rounded-lg bg-[#F8F7F3] border border-dashed border-[#C9C5B9] text-xs text-[#4B5058] file:mr-3 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-[#141619] file:text-white cursor-pointer">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#EFECE5]">
+            <div>
+                <label for="telegram_bot_token" class="block font-semibold text-[#141619] mb-1.5">Telegram Bot Token (Alert Admin)</label>
+                <input id="telegram_bot_token" type="text" name="telegram_bot_token" placeholder="{{ $setting->telegram_bot_token ? '•••••••• (Tersimpan)' : 'Masukkan token bot Telegram...' }}"
+                       class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+            </div>
+            <div>
+                <label for="telegram_chat_id" class="block font-semibold text-[#141619] mb-1.5">Telegram Chat ID Admin</label>
+                <input id="telegram_chat_id" type="text" name="telegram_chat_id" value="{{ old('telegram_chat_id', $setting->telegram_chat_id) }}"
+                       class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+            <label class="flex items-center justify-between gap-3 p-3 rounded-lg bg-[#F8F7F3] border border-[#E3E1DA] cursor-pointer select-none">
+                <span class="font-semibold text-[#141619]">Auto-Reply Bot WA</span>
+                <input type="checkbox" name="whatsapp_auto_reply" value="1" @checked($setting->whatsapp_auto_reply)
+                       class="w-4 h-4 rounded border-[#DBD8CE] text-[#141619] focus:ring-[#141619]">
+            </label>
+            <label class="flex items-center justify-between gap-3 p-3 rounded-lg bg-[#F8F7F3] border border-[#E3E1DA] cursor-pointer select-none">
+                <span class="font-semibold text-[#141619]">Notif Status Cetak via WA</span>
+                <input type="checkbox" name="whatsapp_status_notify" value="1" @checked($setting->whatsapp_status_notify)
+                       class="w-4 h-4 rounded border-[#DBD8CE] text-[#141619] focus:ring-[#141619]">
+            </label>
+            <label class="flex items-center justify-between gap-3 p-3 rounded-lg bg-[#F8F7F3] border border-[#E3E1DA] cursor-pointer select-none">
+                <span class="font-semibold text-[#141619]">Alert Telegram Admin</span>
+                <input type="checkbox" name="telegram_notify_active" value="1" @checked($setting->telegram_notify_active)
+                       class="w-4 h-4 rounded border-[#DBD8CE] text-[#141619] focus:ring-[#141619]">
+            </label>
+        </div>
+
+        <div class="pt-1">
+            <button type="submit" class="w-full sm:w-auto min-h-[42px] px-6 py-2.5 rounded-lg bg-[#141619] hover:bg-[#272A30] text-white font-semibold cursor-pointer transition">
+                Simpan Pengaturan
+            </button>
+        </div>
+    </form>
+@endsection
+
+@push('scripts')
+<script>
+(() => {
+    const pill = document.getElementById('wa-status-pill');
+    const connBox = document.getElementById('wa-connected-box');
+    const qrBox = document.getElementById('wa-qr-box');
+    const qrImg = document.getElementById('wa-qr-img');
+    const qrPlaceholder = document.getElementById('wa-qr-placeholder');
+    let lastStateKey = '';
+    let isConnected = false;
+
+    async function syncWa() {
+        if (document.visibilityState !== 'visible') return;
+        try {
+            const res = await fetch('{{ route('admin.settings.whatsapp.status') }}');
+            const data = await res.json();
+            const stateKey = `${data.connected}|${data.phone}|${data.qrAvailable}|${data.error}`;
+            isConnected = Boolean(data.connected);
+
+            if (stateKey !== lastStateKey) {
+                lastStateKey = stateKey;
+                if (data.connected) {
+                    pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Terhubung (+${data.phone})</span>`;
+                    pill.className = 'inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+                    document.getElementById('wa-connected-phone').textContent = `+${data.phone}`;
+                    document.getElementById('wa-connected-name').textContent = `Akun: ${data.name || 'Sat Set Print Bot'}`;
+                    connBox.classList.remove('hidden');
+                    qrBox.classList.add('hidden');
+                } else {
+                    pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>${data.qrAvailable ? 'Menunggu Scan QR' : 'Daemon Offline / Terputus'}</span>`;
+                    pill.className = 'inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+                    connBox.classList.add('hidden');
+                    qrBox.classList.remove('hidden');
+                }
+            }
+
+            if (!isConnected) {
+                const qrRes = await fetch('{{ route('admin.settings.whatsapp.qr') }}');
+                const qrData = await qrRes.json();
+                if (qrData.ok && qrData.qr) {
+                    if (qrImg.src !== qrData.qr) qrImg.src = qrData.qr;
+                    qrImg.classList.remove('hidden');
+                    qrPlaceholder.classList.add('hidden');
+                }
+            }
+        } catch {}
+    }
+
+    document.getElementById('btn-refresh-wa')?.addEventListener('click', syncWa);
+    document.getElementById('btn-refresh-qr')?.addEventListener('click', syncWa);
+    document.getElementById('btn-logout-wa')?.addEventListener('click', async () => {
+        if (!confirm('Putuskan perangkat WhatsApp?')) return;
+        await fetch('{{ route('admin.settings.whatsapp.logout') }}', {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
+        });
+        lastStateKey = '';
+        syncWa();
+    });
+
+    document.getElementById('btn-test-wa')?.addEventListener('click', async () => {
+        const phoneInput = document.getElementById('wa-test-phone');
+        const resultEl = document.getElementById('wa-test-result');
+        const phone = phoneInput?.value.trim() || '';
+        if (!phone) {
+            resultEl.textContent = 'Isi nomor tujuan tes terlebih dahulu.';
+            resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+            return;
+        }
+        resultEl.textContent = 'Mengirim...';
+        resultEl.className = 'text-[11px] text-[#575B64]';
+        try {
+            const res = await fetch('{{ route('admin.settings.whatsapp.test') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({ phone })
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                resultEl.textContent = 'Pesan tes berhasil dikirim.';
+                resultEl.className = 'text-[11px] text-emerald-700 font-semibold';
+            } else {
+                resultEl.textContent = data.message || 'Gagal mengirim pesan tes.';
+                resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+            }
+        } catch {
+            resultEl.textContent = 'Tidak dapat terhubung ke server.';
+            resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+        }
+    });
+
+    syncWa();
+    setInterval(() => syncWa(), 8000);
+})();
+
+async function copySettingValue(text, btn) {
+    try {
+        await navigator.clipboard.writeText(text);
+        const orig = btn.textContent;
+        btn.textContent = 'Tersalin';
+        setTimeout(() => { btn.textContent = orig; }, 1500);
+    } catch {}
+}
+</script>
+@endpush

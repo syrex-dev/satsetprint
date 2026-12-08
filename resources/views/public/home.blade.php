@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ $setting->store_name ?: 'Sat Set Print' }} — Lacak Order &amp; Daftar Harga</title>
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700|jetbrains-mono:500,600,700" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    },
+                },
+            },
+        };
+    </script>
+    @include('components.custom-select-assets')
+</head>
+<body class="bg-[#F5F4EF] text-[#141619] min-h-screen antialiased">
+    <!-- Top Header -->
+    <header class="bg-white border-b border-[#E3E1DA] sticky top-0 z-20">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <a href="{{ route('public.home') }}" class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-lg bg-[#141619] text-white flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M6 9V3h12v6"/>
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                        <rect x="6" y="14" width="12" height="7" rx="1"/>
+                    </svg>
+                </span>
+                <div class="min-w-0 leading-tight">
+                    <span class="block font-bold text-sm sm:text-base tracking-tight text-[#141619] truncate">{{ $setting->store_name ?: 'Sat Set Print' }}</span>
+                    <span class="block text-[11px] text-[#575B64] truncate">{{ $setting->business_hours ?: 'Layanan Cetak Dokumen' }}</span>
+                </div>
+            </a>
+
+            <div class="hidden sm:flex items-center gap-2 text-xs text-[#575B64] shrink-0">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Layanan Cetak Online</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8">
+        <!-- Hero & Order Tracker -->
+        <section class="bg-white border border-[#E3E1DA] rounded-2xl p-5 sm:p-8 space-y-6">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div class="space-y-1.5 max-w-xl">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#F8F7F3] border border-[#E3E1DA] text-[11px] font-semibold text-[#4B5058]">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <span>Antrean aktif: <strong class="font-mono text-[#141619]">{{ $activeQueueCount }}</strong> order</span>
+                        </div>
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-[11px] font-semibold text-sky-900">
+                            <span>Antar Kampus: Poltekmi &amp; Polman Majalengka</span>
+                        </div>
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#141619]">
+                        {{ $setting->store_tagline ?: 'Cetak Dokumen Cepat & Rapi via WhatsApp' }}
+                    </h1>
+                    <p class="text-xs sm:text-sm text-[#575B64]">
+                        Kirim file PDF, Word, atau foto ke WhatsApp kami untuk hitung biaya otomatis, atau masukkan kode order untuk memantau progres cetak.
+                    </p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2.5 shrink-0">
+                    @if ($waNumber !== '')
+                        <a href="https://wa.me/{{ $waNumber }}?text={{ urlencode('Halo, saya mau order print dokumen.') }}" target="_blank"
+                           class="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                            </svg>
+                            <span>Order Print via WhatsApp</span>
+                        </a>
+                    @else
+                        <a href="#wa-setup-notice" onclick="showWaNotice(event)"
+                           class="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                            </svg>
+                            <span>Order Print via WhatsApp</span>
+                        </a>
+                    @endif
+                </div>
+            </div>
+
+            @if ($waNumber === '')
+                <div id="wa-setup-notice" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span>Nomor WhatsApp toko belum dikonfigurasi. Silakan coba sesaat lagi atau hubungi toko secara langsung.</span>
+                    @auth
+                        <a href="{{ route('admin.settings.index') }}" class="font-bold underline shrink-0">
+                            Atur Nomor WA
+                        </a>
+                    @endauth
+                </div>
+            @endif
+
+            <!-- Tracker Form -->
+            <form method="GET" action="{{ route('public.home') }}" class="flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <svg class="w-4 h-4 text-[#8B909B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"/>
+                        <path d="m21 21-4.3-4.3"/>
+                    </svg>
+                    <input type="text" name="code" value="{{ $searchCode }}" placeholder="Masukkan kode order, misal: SSP-261208-001"
+                           class="w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-xl bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-sm text-[#141619] placeholder:font-sans placeholder:text-[#8B909B] focus:bg-white focus:outline-none focus:border-[#141619] transition">
+                </div>
+                <button type="submit" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-[#141619] hover:bg-[#272A30] text-white text-sm font-semibold cursor-pointer transition shrink-0">
+                    Lacak Order
+                </button>
+            </form>
+
+            @if ($notFound)
+                <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm">
+                    Kode order <strong class="font-mono">#{{ $searchCode }}</strong> tidak ditemukan. Periksa kembali penulisan kode dari balasan WhatsApp Anda.
+                </div>
+            @endif
+
+            @if ($trackedOrder)
+                @php
+                    $statusStyles = [
+                        'PENDING_CONFIRMATION' => 'bg-amber-50 text-amber-800 border-amber-200',
+                        'QUEUED' => 'bg-sky-50 text-sky-800 border-sky-200',
+                        'PRINTING' => 'bg-indigo-50 text-indigo-800 border-indigo-200',
+                        'READY' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                        'COMPLETED' => 'bg-teal-50 text-teal-800 border-teal-200',
+                        'CANCELLED' => 'bg-rose-50 text-rose-800 border-rose-200',
+                    ];
+                    $steps = [
+                        'PENDING_CONFIRMATION' => 'Konfirmasi',
+                        'QUEUED' => 'Antre Print',
+                        'PRINTING' => 'Sedang Diprint',
+                        'READY' => 'Siap Diambil',
+                        'COMPLETED' => 'Selesai',
+                    ];
+                    $stepKeys = array_keys($steps);
+                    $currentIdx = array_search($trackedOrder->status->value, $stepKeys, true);
+                @endphp
+                <div class="rounded-xl border border-[#DBD8CE] bg-[#F8F7F3] p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs text-[#575B64]">Status Pesanan</div>
+                            <div class="flex items-center gap-2.5 mt-0.5">
+                                <span class="font-mono font-bold text-lg text-[#141619]">#{{ $trackedOrder->order_code }}</span>
+                                <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold border {{ $statusStyles[$trackedOrder->status->value] ?? 'bg-stone-100 text-stone-700 border-stone-200' }}">
+                                    {{ $trackedOrder->status->label() }}
+                                </span>
+                            </div>
+                        </div>
+                        @if ($queuePosition > 0)
+                            <div class="px-3 py-1.5 rounded-lg bg-white border border-[#E3E1DA] text-xs font-semibold text-[#141619]">
+                                Posisi Antrean: <span class="font-mono font-bold">#{{ $queuePosition }}</span>
+                            </div>
+                        @endif
+                    </div>
+
+                    @if ($currentIdx !== false)
+                        <div class="grid grid-cols-5 gap-1.5">
+                            @foreach ($steps as $idxKey => $stepLabel)
+                                @php
+                                    $loopIdx = array_search($idxKey, $stepKeys, true);
+                                    $reached = $loopIdx <= $currentIdx;
+                                @endphp
+                                <div class="space-y-1">
+                                    <div class="h-1.5 rounded-full {{ $reached ? 'bg-[#141619]' : 'bg-[#E3E1DA]' }}"></div>
+                                    <div class="text-[10px] sm:text-[11px] font-semibold truncate {{ $reached ? 'text-[#141619]' : 'text-[#8B909B]' }}">{{ $stepLabel }}</div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#E3E1DA] text-xs">
+                        <div>
+                            <div class="text-[#717680]">Pemesan</div>
+                            <div class="font-semibold text-[#141619] mt-0.5">{{ \Illuminate\Support\Str::limit($trackedOrder->customer_name, 2, '***') }}</div>
+                        </div>
+                        <div>
+                            <div class="text-[#717680]">Spesifikasi</div>
+                            <div class="font-semibold text-[#141619] mt-0.5">{{ $trackedOrder->colorLabel() }} {{ $trackedOrder->paper_size }} &bull; {{ $trackedOrder->copies }}x</div>
+                        </div>
+                        <div>
+                            <div class="text-[#717680]">Volume &amp; Jilid</div>
+                            <div class="font-semibold text-[#141619] mt-0.5">{{ $trackedOrder->files_count }} file ({{ $trackedOrder->total_pages }} hal) &bull; {{ $trackedOrder->bindingLabel() }}</div>
+                        </div>
+                        <div>
+                            <div class="text-[#717680]">Total &amp; Pembayaran</div>
+                            <div class="font-mono font-bold text-[#141619] mt-0.5">
+                                Rp {{ number_format($trackedOrder->effectivePrice(), 0, ',', '.') }}
+                                <span class="font-sans font-semibold text-[11px] text-[#575B64]">({{ $trackedOrder->payment_status->label() }})</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if ($trackedOrder->pickup_method === 'DELIVERY')
+                        <div class="p-3 rounded-lg bg-sky-50 border border-sky-200 text-xs text-sky-900">
+                            <strong>Pengantaran Kampus:</strong> {{ $trackedOrder->campusLabel() }}
+                            @if ($trackedOrder->delivery_address)
+                                &bull; Titik temu: <strong>{{ $trackedOrder->delivery_address }}</strong>
+                            @endif
+                        </div>
+                    @elseif ($trackedOrder->status->value === 'READY' && $setting->store_address)
+                        <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                            <strong>Siap diambil:</strong> {{ $setting->store_address }}
+                            @if ($setting->business_hours)
+                                <span class="text-emerald-700">({{ $setting->business_hours }})</span>
+                            @endif
+                        </div>
+                    @endif
+
+                    @if ($waNumber !== '')
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <span class="text-[11px] text-[#575B64]">Butuh revisi atau konfirmasi pembayaran?</span>
+                            <a href="https://wa.me/{{ $waNumber }}?text={{ urlencode('Halo, saya mau konfirmasi order #' . $trackedOrder->order_code) }}" target="_blank"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#EFEDE6] border border-[#DBD8CE] text-xs font-semibold text-[#141619] transition">
+                                Tanya Order Ini via WA
+                            </a>
+                        </div>
+                    @endif
+                </div>
+            @endif
+        </section>
+
+        <!-- Pricelist & Store Info -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Pricelist -->
+            <section class="lg:col-span-7 bg-white border border-[#E3E1DA] rounded-2xl overflow-hidden">
+                <div class="px-5 py-4 border-b border-[#E3E1DA] bg-[#F8F7F3] flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-[#141619]">Daftar Tarif Cetak &amp; Finishing</h2>
+                    <span class="text-[11px] text-[#575B64]">Harga transparan per satuan</span>
+                </div>
+                <div class="divide-y divide-[#EFECE5]">
+                    @forelse ($tariffs as $tariff)
+                        <div class="px-5 py-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
+                            <div>
+                                <div class="font-semibold text-[#141619]">{{ $tariff->name }}</div>
+                                <div class="text-[11px] text-[#717680]">
+                                    {{ $tariff->category === 'FINISHING' ? 'Finishing / Jilid' : ($tariff->category === 'DELIVERY' ? 'Pengantaran Kampus Majalengka' : 'Layanan Cetak') }}
+                                </div>
+                            </div>
+                            <div class="text-right font-mono shrink-0">
+                                @if ($tariff->category === 'DELIVERY' && $tariff->price === 0)
+                                    <span class="font-bold text-emerald-700">GRATIS</span>
+                                @else
+                                    <span class="font-bold text-[#141619]">Rp {{ number_format($tariff->price, 0, ',', '.') }}</span>
+                                    <span class="text-xs text-[#717680]">/ {{ $tariff->unit_label }}</span>
+                                @endif
+                            </div>
+                        </div>
+                    @empty
+                        <div class="p-6 text-center text-xs text-[#717680]">Belum ada tarif aktif.</div>
+                    @endforelse
+                </div>
+            </section>
+
+            <!-- Store Info & Calculator -->
+            <aside class="lg:col-span-5 space-y-5">
+                <!-- Interactive Price Estimator -->
+                <div class="bg-white border border-[#E3E1DA] rounded-2xl p-5 space-y-4 text-xs">
+                    <div class="border-b border-[#EFECE5] pb-2.5">
+                        <h2 class="text-sm font-bold text-[#141619]">Kalkulator Estimasi Harga</h2>
+                        <p class="text-[11px] text-[#575B64] mt-0.5">Hitung perkiraan biaya sebelum mengirim dokumen via WhatsApp.</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="calc-paper" class="block font-semibold text-[#141619] mb-1">Kertas</label>
+                            <select id="calc-paper" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
+                                <option value="A4">A4</option>
+                                <option value="F4">F4 / Folio</option>
+                                <option value="A3">A3</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="calc-color" class="block font-semibold text-[#141619] mb-1">Warna</label>
+                            <select id="calc-color" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
+                                <option value="BW">Hitam Putih</option>
+                                <option value="COLOR">Warna</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="calc-pages" class="block font-semibold text-[#141619] mb-1">Jumlah Halaman</label>
+                            <input id="calc-pages" type="number" min="1" value="10" inputmode="numeric"
+                                   class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono tabular-nums text-[#141619]">
+                        </div>
+                        <div>
+                            <label for="calc-copies" class="block font-semibold text-[#141619] mb-1">Rangkap</label>
+                            <input id="calc-copies" type="number" min="1" value="1" inputmode="numeric"
+                                   class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono tabular-nums text-[#141619]">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="calc-binding" class="block font-semibold text-[#141619] mb-1">Finishing / Jilid</label>
+                        <select id="calc-binding" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
+                            <option value="NONE">Tanpa Jilid</option>
+                            <option value="LAKBAN">Jilid Lakban / Mika</option>
+                            <option value="SPIRAL">Jilid Spiral</option>
+                            <option value="LAMINATING">Laminating (per halaman)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="calc-delivery" class="block font-semibold text-[#141619] mb-1">Pengambilan / Antar Kampus</label>
+                        <select id="calc-delivery" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
+                            <option value="PICKUP">Ambil Sendiri di Toko</option>
+                            <option value="POLTEKMI">Antar ke Politeknik Mardira Indonesia (Majalengka)</option>
+                            <option value="POLMAN">Antar ke Politeknik Manufaktur Bandung (Majalengka)</option>
+                        </select>
+                    </div>
+
+                    <div id="calc-spot-wrap" class="hidden">
+                        <label for="calc-spot" class="block font-semibold text-[#141619] mb-1">Titik Temu / Gedung / Kelas (Opsional)</label>
+                        <input id="calc-spot" type="text" placeholder="Misal: Gedung A / Pos Satpam / Lab..."
+                               class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex items-center justify-between gap-2">
+                        <span class="font-semibold text-[#575B64]">Perkiraan Total</span>
+                        <span id="calc-total" class="text-lg font-bold font-mono tabular-nums text-[#141619]">Rp 0</span>
+                    </div>
+
+                    @if ($waNumber !== '')
+                        <a id="calc-wa-link" href="https://wa.me/{{ $waNumber }}" target="_blank"
+                           class="w-full min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                            </svg>
+                            <span>Kirim Spesifikasi ke WhatsApp</span>
+                        </a>
+                    @else
+                        <a href="#wa-setup-notice" onclick="showWaNotice(event)"
+                           class="w-full min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                            </svg>
+                            <span>Kirim Spesifikasi ke WhatsApp</span>
+                        </a>
+                    @endif
+                </div>
+
+                <div class="bg-white border border-[#E3E1DA] rounded-2xl p-5 space-y-4 text-xs sm:text-sm">
+                    <h2 class="text-sm font-bold text-[#141619] border-b border-[#EFECE5] pb-2.5">Cara Order &amp; Lokasi Pengambilan</h2>
+
+                    <ol class="space-y-2 text-xs text-[#4B5058] list-decimal list-inside">
+                        <li>Kirim file PDF / DOCX / gambar langsung ke WhatsApp toko.</li>
+                        <li>Balas pilihan kertas, warna, jumlah rangkap, atau jilid.</li>
+                        <li>Terima kode order &amp; estimasi biaya otomatis, lalu pantau progres di halaman ini.</li>
+                    </ol>
+
+                    @if ($setting->store_address)
+                        <div class="p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] text-xs">
+                            <span class="block text-[10px] font-bold uppercase text-[#717680] mb-0.5">Alamat Toko</span>
+                            <span class="font-medium text-[#141619]">{{ $setting->store_address }}</span>
+                        </div>
+                    @endif
+
+                    @if ($setting->bank_account_info)
+                        <div class="p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] text-xs">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-[10px] font-bold uppercase text-[#717680]">Pembayaran / Transfer</span>
+                                <button type="button" onclick="copyBankInfo(this)"
+                                        class="px-2 py-0.5 rounded bg-white border border-[#DBD8CE] hover:bg-[#EFEDE6] text-[10px] font-semibold text-[#141619] cursor-pointer">
+                                    Salin
+                                </button>
+                            </div>
+                            <span id="public-bank-info" class="font-medium text-[#141619] whitespace-pre-line block">{{ $setting->bank_account_info }}</span>
+                        </div>
+                    @endif
+
+                    @if ($setting->qris_image_path)
+                        <div class="p-3 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] space-y-2 text-center">
+                            <span class="block text-[10px] font-bold uppercase text-[#717680]">QRIS Toko</span>
+                            <img src="{{ asset('storage/' . $setting->qris_image_path) }}" alt="QRIS Pembayaran" class="mx-auto max-h-52 rounded-lg border border-[#DBD8CE] bg-white p-1.5">
+                        </div>
+                    @endif
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    @php
+        $tariffMap = $tariffs->mapWithKeys(fn ($t) => [$t->code => (int) $t->price]);
+    @endphp
+    <script>
+        (() => {
+            const tariffMap = @json($tariffMap);
+            const paperEl = document.getElementById('calc-paper');
+            const colorEl = document.getElementById('calc-color');
+            const pagesEl = document.getElementById('calc-pages');
+            const copiesEl = document.getElementById('calc-copies');
+            const bindingEl = document.getElementById('calc-binding');
+            const deliveryEl = document.getElementById('calc-delivery');
+            const spotWrapEl = document.getElementById('calc-spot-wrap');
+            const spotEl = document.getElementById('calc-spot');
+            const totalEl = document.getElementById('calc-total');
+            const waLinkEl = document.getElementById('calc-wa-link');
+            const waBase = @json($waNumber !== '' ? "https://wa.me/{$waNumber}" : '');
+
+            function recalc() {
+                if (!paperEl || !totalEl) return;
+                const paper = paperEl.value;
+                const color = colorEl.value;
+                const pages = Math.max(1, parseInt(pagesEl.value || '1', 10));
+                const copies = Math.max(1, parseInt(copiesEl.value || '1', 10));
+                const binding = bindingEl.value;
+                const delivery = deliveryEl ? deliveryEl.value : 'PICKUP';
+                const spot = spotEl ? spotEl.value.trim() : '';
+
+                if (spotWrapEl) {
+                    spotWrapEl.classList.toggle('hidden', delivery === 'PICKUP');
+                }
+
+                const printCode = `${color}_${paper}`;
+                const perPage = tariffMap[printCode] ?? (color === 'COLOR' ? 1500 : 500);
+                let total = pages * copies * perPage;
+
+                if (binding === 'LAKBAN') {
+                    total += (tariffMap['BIND_LAKBAN'] ?? 3000) * copies;
+                } else if (binding === 'SPIRAL') {
+                    total += (tariffMap['BIND_SPIRAL'] ?? 10000) * copies;
+                } else if (binding === 'LAMINATING') {
+                    total += (tariffMap['LAMINATING'] ?? 4000) * pages * copies;
+                }
+
+                if (delivery === 'POLTEKMI' || delivery === 'POLMAN') {
+                    total += (tariffMap[`DELIVERY_${delivery}`] ?? 0);
+                }
+
+                totalEl.textContent = 'Rp ' + total.toLocaleString('id-ID');
+
+                if (waLinkEl && waBase) {
+                    const bindKeyword = binding === 'NONE' ? '' : ` ${binding}`;
+                    const deliveryKeyword = delivery === 'PICKUP'
+                        ? ''
+                        : ` ANTAR ${delivery}` + (spot ? ` - ${spot}` : '');
+                    const spec = `${color === 'COLOR' ? 'WARNA' : 'BW'} ${paper} ${copies}${bindKeyword}${deliveryKeyword}`;
+                    const msg = `Halo, saya mau order print ${pages} halaman (${spec}). Estimasi di web: Rp ${total.toLocaleString('id-ID')}.`;
+                    waLinkEl.href = `${waBase}?text=${encodeURIComponent(msg)}`;
+                }
+            }
+
+            [paperEl, colorEl, pagesEl, copiesEl, bindingEl, deliveryEl, spotEl].forEach((el) => {
+                el?.addEventListener('input', recalc);
+                el?.addEventListener('change', recalc);
+            });
+            recalc();
+        })();
+
+        async function copyBankInfo(btn) {
+            const text = document.getElementById('public-bank-info')?.textContent?.trim();
+            if (!text) return;
+            try {
+                await navigator.clipboard.writeText(text);
+                const orig = btn.textContent;
+                btn.textContent = 'Tersalin';
+                setTimeout(() => { btn.textContent = orig; }, 1500);
+            } catch {}
+        }
+
+        function showWaNotice(e) {
+            const el = document.getElementById('wa-setup-notice');
+            if (!el) return;
+            e.preventDefault();
+            el.classList.remove('hidden');
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    </script>
+</body>
+</html>
