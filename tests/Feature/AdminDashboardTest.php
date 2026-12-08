@@ -446,4 +446,23 @@ class AdminDashboardTest extends TestCase
         $this->assertSame(2000, $poltekmi->fresh()->price);
         $this->assertSame(3000, $polman->fresh()->price);
     }
+
+    public function test_admin_can_send_telegram_test_message(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)->postJson('/admin/settings/telegram/test', [])
+            ->assertStatus(400)
+            ->assertJson(['ok' => false]);
+
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 1]], 200),
+        ]);
+
+        $this->actingAs($admin)->postJson('/admin/settings/telegram/test', [
+            'telegram_bot_token' => '123456:ABC-DEF',
+            'telegram_chat_id' => '987654321',
+        ])->assertStatus(200)
+            ->assertJson(['ok' => true]);
+    }
 }

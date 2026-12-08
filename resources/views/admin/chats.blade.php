@@ -182,7 +182,7 @@
     setInterval(async () => {
         if (document.visibilityState !== 'visible' || !scrollBox) return;
         try {
-            const res = await fetch('{{ route('admin.chats.messages', $selectedSession) }}', { headers: { Accept: 'application/json' } });
+            const res = await fetch('{{ route('admin.chats.messages', $selectedSession, false) }}', { headers: { Accept: 'application/json' } });
             if (!res.ok) return;
             const data = await res.json();
             const msgs = data.messages || [];

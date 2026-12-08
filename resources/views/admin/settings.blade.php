@@ -154,6 +154,13 @@
                 <input id="telegram_chat_id" type="text" name="telegram_chat_id" value="{{ old('telegram_chat_id', $setting->telegram_chat_id) }}"
                        class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-[#141619] focus:bg-white focus:outline-none focus:border-[#141619]">
             </div>
+            <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <button type="button" id="btn-test-telegram"
+                        class="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] font-semibold text-[#141619] cursor-pointer transition self-start sm:self-auto">
+                    Kirim Pesan Tes Telegram
+                </button>
+                <span id="telegram-test-result" class="text-[11px] text-[#575B64]">Bisa langsung dites dengan token/chat ID yang diketik atau yang sudah tersimpan.</span>
+            </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
@@ -196,7 +203,8 @@
     async function syncWa() {
         if (document.visibilityState !== 'visible') return;
         try {
-            const res = await fetch('{{ route('admin.settings.whatsapp.status') }}');
+            const res = await fetch('{{ route('admin.settings.whatsapp.status', [], false) }}', { headers: { Accept: 'application/json' } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
             const stateKey = `${data.connected}|${data.phone}|${data.qrAvailable}|${data.error}`;
             isConnected = Boolean(data.connected);
@@ -219,22 +227,33 @@
             }
 
             if (!isConnected) {
-                const qrRes = await fetch('{{ route('admin.settings.whatsapp.qr') }}');
-                const qrData = await qrRes.json();
-                if (qrData.ok && qrData.qr) {
-                    if (qrImg.src !== qrData.qr) qrImg.src = qrData.qr;
-                    qrImg.classList.remove('hidden');
-                    qrPlaceholder.classList.add('hidden');
+                const qrRes = await fetch('{{ route('admin.settings.whatsapp.qr', [], false) }}', { headers: { Accept: 'application/json' } });
+                if (qrRes.ok) {
+                    const qrData = await qrRes.json();
+                    if (qrData.ok && qrData.qr) {
+                        if (qrImg.src !== qrData.qr) qrImg.src = qrData.qr;
+                        qrImg.classList.remove('hidden');
+                        qrPlaceholder.classList.add('hidden');
+                    } else {
+                        qrImg.classList.add('hidden');
+                        qrPlaceholder.textContent = qrData.message || 'Menunggu QR Code dari daemon ({{ $daemonUrl }})...';
+                        qrPlaceholder.classList.remove('hidden');
+                    }
                 }
             }
-        } catch {}
+        } catch {
+            pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>Gagal Memeriksa Status</span>';
+            pill.className = 'inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200';
+            connBox.classList.add('hidden');
+            qrBox.classList.remove('hidden');
+        }
     }
 
     document.getElementById('btn-refresh-wa')?.addEventListener('click', syncWa);
     document.getElementById('btn-refresh-qr')?.addEventListener('click', syncWa);
     document.getElementById('btn-logout-wa')?.addEventListener('click', async () => {
         if (!confirm('Putuskan perangkat WhatsApp?')) return;
-        await fetch('{{ route('admin.settings.whatsapp.logout') }}', {
+        await fetch('{{ route('admin.settings.whatsapp.logout', [], false) }}', {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
         });
@@ -254,7 +273,7 @@
         resultEl.textContent = 'Mengirim...';
         resultEl.className = 'text-[11px] text-[#575B64]';
         try {
-            const res = await fetch('{{ route('admin.settings.whatsapp.test') }}', {
+            const res = await fetch('{{ route('admin.settings.whatsapp.test', [], false) }}', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -269,6 +288,39 @@
                 resultEl.className = 'text-[11px] text-emerald-700 font-semibold';
             } else {
                 resultEl.textContent = data.message || 'Gagal mengirim pesan tes.';
+                resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+            }
+        } catch {
+            resultEl.textContent = 'Tidak dapat terhubung ke server.';
+            resultEl.className = 'text-[11px] text-rose-700 font-semibold';
+        }
+    });
+
+    document.getElementById('btn-test-telegram')?.addEventListener('click', async () => {
+        const tokenInput = document.getElementById('telegram_bot_token');
+        const chatIdInput = document.getElementById('telegram_chat_id');
+        const resultEl = document.getElementById('telegram-test-result');
+        resultEl.textContent = 'Mengirim pesan tes Telegram...';
+        resultEl.className = 'text-[11px] text-[#575B64]';
+        try {
+            const res = await fetch('{{ route('admin.settings.telegram.test', [], false) }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({
+                    telegram_bot_token: tokenInput?.value.trim() || '',
+                    telegram_chat_id: chatIdInput?.value.trim() || ''
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                resultEl.textContent = data.message || 'Pesan tes Telegram berhasil dikirim.';
+                resultEl.className = 'text-[11px] text-emerald-700 font-semibold';
+            } else {
+                resultEl.textContent = data.message || 'Gagal mengirim pesan tes Telegram.';
                 resultEl.className = 'text-[11px] text-rose-700 font-semibold';
             }
         } catch {

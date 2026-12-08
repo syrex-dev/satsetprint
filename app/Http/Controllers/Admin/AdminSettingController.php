@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\AdminAlertService;
 use App\Services\WhatsAppBotService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -98,6 +99,21 @@ class AdminSettingController extends Controller
         $setting = Setting::current();
         $msg = $validated['message'] ?: "*[TEST SAT SET PRINT]*\nBot WhatsApp {$setting->store_name} terhubung normal.";
         $res = $waBot->sendTextMessage($validated['phone'], $msg);
+
+        return response()->json($res, ! empty($res['ok']) ? 200 : 400);
+    }
+
+    public function telegramTest(Request $request, AdminAlertService $alert): JsonResponse
+    {
+        $validated = $request->validate([
+            'telegram_bot_token' => ['nullable', 'string', 'max:255'],
+            'telegram_chat_id' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $res = $alert->sendTest(
+            overrideToken: $validated['telegram_bot_token'] ?? null,
+            overrideChatId: $validated['telegram_chat_id'] ?? null,
+        );
 
         return response()->json($res, ! empty($res['ok']) ? 200 : 400);
     }

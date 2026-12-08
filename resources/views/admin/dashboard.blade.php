@@ -373,7 +373,7 @@
     setInterval(async () => {
         if (document.visibilityState !== 'visible') return;
         try {
-            const res = await fetch('{{ route('admin.summary') }}', { headers: { Accept: 'application/json' } });
+            const res = await fetch('{{ route('admin.summary', [], false) }}', { headers: { Accept: 'application/json' } });
             if (!res.ok) return;
             const data = await res.json();
             document.getElementById('metric-pending').textContent = data.pending;
