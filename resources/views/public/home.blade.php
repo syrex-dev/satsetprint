@@ -349,8 +349,8 @@
             @endif
         </section>
 
-        <!-- Pricelist, Calculator & Store Info -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+        <!-- Pricelist & Calculator (aligned equal height on desktop) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
             <!-- Pricelist -->
             <section id="daftar-tarif" class="scroll-mt-24 lg:col-span-7 bg-white border border-[#E3E1DA] rounded-2xl overflow-hidden flex flex-col">
                 <div class="px-4 sm:px-5 py-3.5 border-b border-[#E3E1DA] bg-[#F8F7F3] space-y-2.5 shrink-0">
@@ -383,8 +383,9 @@
                     </div>
                 </div>
 
-                <!-- Hug content on short filtered lists on mobile; comfortable scroll height when full -->
-                <div id="public-tariff-scroll" class="max-h-[420px] lg:max-h-[540px] overflow-y-auto divide-y divide-[#EFECE5] satset-scroll">
+                <!-- Hug content on mobile; match Calculator height via inset scroll on desktop -->
+                <div class="lg:relative lg:flex-1 lg:min-h-[380px]">
+                    <div id="public-tariff-scroll" class="max-h-[400px] lg:max-h-none lg:absolute lg:inset-0 overflow-y-auto divide-y divide-[#EFECE5] satset-scroll">
                     @forelse ($tariffs as $tariff)
                         <button type="button"
                                 onclick="selectPublicTariffInCalculator(@js($tariff->category), @js($tariff->code), @js($tariff->paper_size), @js($tariff->color_mode))"
@@ -412,13 +413,13 @@
                     <div id="public-tariff-empty" class="hidden p-8 text-center text-xs text-[#717680]">
                         Belum ada layanan pada kategori ini.
                     </div>
+                    </div>
                 </div>
             </section>
 
-            <!-- Store Info & Calculator -->
-            <aside class="lg:col-span-5 flex flex-col gap-5 min-w-0">
-                <!-- Interactive Price Estimator -->
-                <div id="kalkulator-harga" class="scroll-mt-24 bg-white border border-[#E3E1DA] rounded-2xl p-4 sm:p-5 space-y-4 text-xs">
+            <!-- Interactive Price Estimator -->
+            <aside class="lg:col-span-5 min-w-0 flex flex-col">
+                <div id="kalkulator-harga" class="scroll-mt-24 bg-white border border-[#E3E1DA] rounded-2xl p-4 sm:p-5 space-y-4 text-xs flex-1">
                     <div class="border-b border-[#EFECE5] pb-2.5">
                         <h2 class="text-sm font-bold text-[#141619]">Kalkulator Estimasi Harga</h2>
                         <p class="text-[11px] text-[#575B64] mt-0.5">Klik item tarif di samping atau atur pilihan di bawah untuk melihat estimasi biaya.</p>
@@ -524,40 +525,67 @@
                         </a>
                     @endif
                 </div>
-
-                <!-- How to Order & Store Location -->
-                <div id="cara-order" class="scroll-mt-24 bg-white border border-[#E3E1DA] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 text-xs sm:text-sm">
-                    <div class="space-y-3">
-                        <h2 class="text-sm font-bold text-[#141619] border-b border-[#EFECE5] pb-2.5">Cara Order &amp; Lokasi Pengambilan</h2>
-
-                        <ol class="space-y-2.5 text-xs text-[#4B5058] list-decimal list-inside leading-[1.75] text-justify">
-                            <li>Kirim file PDF / DOCX / gambar langsung ke WhatsApp — Asisten AI melayani santai tanpa harus hafal format khusus.</li>
-                            <li>Sebutkan pilihan kertas, warna, jumlah rangkap, finishing, atau pengantaran kampus lalu konfirmasi <strong>OKE / FIX</strong>.</li>
-                            <li>Terima kode order &amp; QRIS/rekening otomatis, lalu pantau progres antrean di halaman web ini.</li>
-                        </ol>
-                    </div>
-
-                    @if ($setting->store_address || $setting->mapsLink())
-                        <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] text-xs space-y-2.5">
-                            <div>
-                                <span class="block text-[10px] font-bold uppercase text-[#717680] mb-0.5">Alamat Toko</span>
-                                <span class="font-medium text-[#141619] leading-relaxed">{{ $setting->store_address ?: 'Lihat lokasi di Google Maps' }}</span>
-                            </div>
-                            @if ($setting->mapsLink())
-                                <a href="{{ $setting->mapsLink() }}" target="_blank" rel="noopener"
-                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#EFEDE6] border border-[#DBD8CE] text-xs font-semibold text-[#141619] transition">
-                                    <svg class="w-3.5 h-3.5 text-[#0F62FE]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-                                        <circle cx="12" cy="10" r="3"/>
-                                    </svg>
-                                    <span>Buka di Google Maps</span>
-                                </a>
-                            @endif
-                        </div>
-                    @endif
-                </div>
             </aside>
         </div>
+
+        <!-- How to Order & Store Location (Full-width Landscape matching Payment Section) -->
+        <section id="cara-order" class="scroll-mt-24 bg-white border border-[#E3E1DA] rounded-2xl overflow-hidden">
+            <div class="px-4 sm:px-5 py-4 border-b border-[#E3E1DA] bg-[#F8F7F3] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <h2 class="text-sm font-bold text-[#141619]">Cara Order &amp; Lokasi Pengambilan</h2>
+                <span class="text-[11px] text-[#575B64]">Pesan praktis lewat Asisten AI WhatsApp, ambil di toko atau antar kampus</span>
+            </div>
+
+            <div class="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                <div class="lg:col-span-7 space-y-3 min-w-0">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-[#717680]">Langkah Pemesanan</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] space-y-1.5">
+                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#141619] text-white font-mono text-[11px] font-bold">1</span>
+                            <div class="font-bold text-xs text-[#141619]">Kirim File ke WA</div>
+                            <p class="text-[11px] text-[#575B64] leading-relaxed">Kirim PDF, Word, atau foto langsung ke chat WhatsApp — Asisten AI melayani obrolan santai.</p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] space-y-1.5">
+                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#141619] text-white font-mono text-[11px] font-bold">2</span>
+                            <div class="font-bold text-xs text-[#141619]">Pilih Opsi &amp; Fix</div>
+                            <p class="text-[11px] text-[#575B64] leading-relaxed">Tentukan kertas, warna, rangkap, jilid, atau antar kampus lalu konfirmasi <strong>OKE / FIX</strong>.</p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] space-y-1.5">
+                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#141619] text-white font-mono text-[11px] font-bold">3</span>
+                            <div class="font-bold text-xs text-[#141619]">Bayar &amp; Lacak</div>
+                            <p class="text-[11px] text-[#575B64] leading-relaxed">Terima kode order &amp; QRIS/rekening otomatis, lalu pantau antrean di halaman web ini.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 p-4 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex flex-col justify-between gap-3 text-xs min-w-0">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#717680]">Alamat Toko &amp; Pengambilan</span>
+                            <span class="px-2 py-0.5 rounded bg-white border border-[#DBD8CE] font-mono text-[10px] font-semibold text-[#141619]">{{ $setting->operationalHoursLabel() }}</span>
+                        </div>
+                        @if ($setting->store_address)
+                            <p class="font-medium text-[#141619] leading-relaxed break-words">{{ $setting->store_address }}</p>
+                        @else
+                            <p class="text-[#575B64] leading-relaxed">Ambil langsung di toko saat jam buka atau pilih pengantaran ke kampus Poltekmi &amp; Polman.</p>
+                        @endif
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        @if ($setting->mapsLink())
+                            <a href="{{ $setting->mapsLink() }}" target="_blank" rel="noopener"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#EFEDE6] border border-[#DBD8CE] text-xs font-semibold text-[#141619] transition">
+                                <svg class="w-3.5 h-3.5 text-[#0F62FE]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                                    <circle cx="12" cy="10" r="3"/>
+                                </svg>
+                                <span>Buka di Google Maps</span>
+                            </a>
+                        @endif
+                        <span class="text-[11px] text-[#717680]">Tersedia Ambil di Toko &amp; Antar Kampus</span>
+                    </div>
+                </div>
+            </div>
+        </section>
 
         @php
             $paymentMethods = $setting->paymentMethodsList();
