@@ -55,7 +55,9 @@ class AdminDashboardController extends Controller
             $query->where(function ($q) use ($escaped) {
                 $q->where('order_code', 'like', "%{$escaped}%")
                     ->orWhere('customer_name', 'like', "%{$escaped}%")
-                    ->orWhere('customer_phone', 'like', "%{$escaped}%");
+                    ->orWhere('customer_phone', 'like', "%{$escaped}%")
+                    ->orWhere('delivery_campus', 'like', "%{$escaped}%")
+                    ->orWhere('delivery_address', 'like', "%{$escaped}%");
             });
         }
 

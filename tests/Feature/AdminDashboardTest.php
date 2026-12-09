@@ -985,4 +985,71 @@ class AdminDashboardTest extends TestCase
         $this->assertStringContainsString('Pass Photo Ukuran 2x3 (Isi 5)', $reply);
         $this->assertStringContainsString('Scan Dokumen A4', $reply);
     }
+
+    public function test_prune_abandoned_drafts_dashboard_delivery_search_and_chat_order_link(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create();
+
+        // 1. Stale DRAFT older than 3 days gets pruned and resets WA session
+        $staleDraft = PrintOrder::create([
+            'order_code' => 'SSP-261201-999',
+            'customer_name' => 'Draft Lama',
+            'customer_phone' => '6289988776655',
+            'status' => OrderStatus::DRAFT,
+            'payment_status' => PaymentStatus::UNPAID,
+        ]);
+        Storage::disk('local')->put('print-files/SSP-261201-999/old.pdf', 'dummy');
+        PrintFile::create([
+            'print_order_id' => $staleDraft->id,
+            'original_name' => 'old.pdf',
+            'stored_path' => 'print-files/SSP-261201-999/old.pdf',
+            'extension' => 'pdf',
+            'file_size' => 5,
+            'page_count' => 1,
+        ]);
+        \DB::table('print_orders')->where('id', $staleDraft->id)->update(['updated_at' => now()->subDays(5)]);
+
+        $session = WaChatSession::create([
+            'phone' => '6289988776655',
+            'customer_name' => 'Draft Lama',
+            'state' => 'AWAITING_OPTIONS',
+            'active_order_id' => $staleDraft->id,
+            'last_message_at' => now()->subDays(5),
+        ]);
+
+        $this->artisan('satset:prune-files --days=1 --draft-days=3')->assertExitCode(0);
+        Storage::disk('local')->assertMissing('print-files/SSP-261201-999/old.pdf');
+        $this->assertSame(OrderStatus::CANCELLED, $staleDraft->fresh()->status);
+        $this->assertSame('IDLE', $session->fresh()->state);
+        $this->assertNull($session->fresh()->active_order_id);
+
+        // 2. Dashboard search matches delivery_campus & delivery_address + Chat Monitor shows readable state & order link
+        $activeOrder = PrintOrder::create([
+            'order_code' => 'SSP-261209-888',
+            'customer_name' => 'Surya',
+            'customer_phone' => '6285544332211',
+            'status' => OrderStatus::PENDING_CONFIRMATION,
+            'payment_status' => PaymentStatus::UNPAID,
+            'pickup_method' => 'DELIVERY',
+            'delivery_campus' => 'POLMAN',
+            'delivery_address' => 'Bengkel Mesin Gedung B',
+        ]);
+        WaChatSession::create([
+            'phone' => '6285544332211',
+            'customer_name' => 'Surya',
+            'state' => 'AWAITING_FINAL_CONFIRM',
+            'active_order_id' => $activeOrder->id,
+            'last_message_at' => now(),
+        ]);
+
+        $this->actingAs($admin)->get('/admin?q=Bengkel')
+            ->assertStatus(200)
+            ->assertSee('SSP-261209-888');
+
+        $this->actingAs($admin)->get('/admin/chats?phone=6285544332211')
+            ->assertStatus(200)
+            ->assertSee('Menunggu Konfirmasi Final')
+            ->assertSee('Order #SSP-261209-888');
+    }
 }

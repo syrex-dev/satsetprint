@@ -8,6 +8,7 @@ use App\Models\PrintOrder;
 use App\Models\PrintTariff;
 use App\Models\Setting;
 use App\Models\WaChatSession;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -131,6 +132,10 @@ class GeminiAssistantService
             return null;
         }
 
+        if (! app()->runningUnitTests() && Cache::get('satset:gemini:cooldown', false)) {
+            return null;
+        }
+
         $model = $setting->resolvedGeminiModel();
         if (! array_key_exists($model, self::availableModels())) {
             $model = 'gemini-flash-lite-latest';
@@ -222,8 +227,16 @@ class GeminiAssistantService
                     continue;
                 }
 
+                if (! app()->runningUnitTests()) {
+                    Cache::put('satset:gemini:cooldown', true, now()->addSeconds(45));
+                }
+
                 return null;
             }
+        }
+
+        if (! app()->runningUnitTests()) {
+            Cache::put('satset:gemini:cooldown', true, now()->addSeconds(45));
         }
 
         return null;

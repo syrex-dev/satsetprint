@@ -741,7 +741,7 @@ class WhatsAppBotService
 
     protected function hasPrintOptionKeywords(string $lowerText): bool
     {
-        if (preg_match('/\b(bw|hitam putih|hitam aja|hitam saja|grayscale|monochrome|monokrom|berwarna|warna|color|a4|f4|folio|a3|jilid|dijilid|jilidin|lakban|mika|spiral|laminat\w*|rangkap|copy|kopi|eksemplar|poltekmi|mardira|pmi|polman|manufaktur|anterin|antarin|anter|antar)\b/i', $lowerText)) {
+        if (preg_match('/\b(bw|hitam putih|hitam aja|hitam saja|grayscale|monochrome|monokrom|berwarna|warna|color|a4|f4|folio|a3|jilid|dijilid|jilidin|lakban|mika|spiral|laminat\w*|pas\s?foto|pass\s?photo|cetak\s?foto|scan|rangkap|copy|kopi|eksemplar|poltekmi|mardira|pmi|polman|manufaktur|anterin|antarin|anter|antar)\b/i', $lowerText)) {
             return true;
         }
 

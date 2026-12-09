@@ -28,15 +28,20 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
         <!-- Session List -->
         <section id="chat-session-list" class="lg:col-span-4 bg-white border border-[#E3E1DA] rounded-xl overflow-hidden {{ $showThreadOnMobile ? 'hidden lg:block' : 'block' }}">
-            <div class="px-4 py-3 border-b border-[#E3E1DA] bg-[#F8F7F3] flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-[#575B64]">Percakapan Terbaru</span>
-                <span class="text-[11px] font-mono text-[#717680]">{{ $sessions->count() }}</span>
+            <div class="px-4 py-3 border-b border-[#E3E1DA] bg-[#F8F7F3] space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-[#575B64]">Percakapan Terbaru</span>
+                    <span class="text-[11px] font-mono text-[#717680]">{{ $sessions->count() }}</span>
+                </div>
+                <input id="chat-session-search" type="search" placeholder="Cari nama atau nomor WA..."
+                       class="w-full min-h-[34px] px-3 py-1 rounded-lg bg-white border border-[#DBD8CE] text-xs text-[#141619] placeholder:text-[#8B909B] focus:outline-none focus:border-[#141619]">
             </div>
             <div class="divide-y divide-[#EFECE5] max-h-[65vh] lg:max-h-[560px] overflow-y-auto">
                 @forelse ($sessions as $sess)
                     @php $isSelected = $selectedSession && $selectedSession->id === $sess->id; @endphp
                     <a href="{{ route('admin.chats.index', ['phone' => $sess->phone]) }}"
-                       class="block px-4 py-3.5 transition {{ $isSelected ? 'bg-[#F5F4EF] border-l-[3px] border-[#141619]' : 'hover:bg-[#FAF9F5]' }}">
+                       data-chat-search="{{ strtolower(($sess->customer_name ?: 'pelanggan') . ' ' . $sess->phone . ' ' . ($sess->activeOrder?->order_code ?? '')) }}"
+                       class="chat-session-item block px-4 py-3.5 transition {{ $isSelected ? 'bg-[#F5F4EF] border-l-[3px] border-[#141619]' : 'hover:bg-[#FAF9F5]' }}">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-semibold text-sm text-[#141619] truncate">{{ $sess->customer_name ?: 'Pelanggan' }}</span>
                             @if ($sess->isHumanHandoffActive())
@@ -84,7 +89,9 @@
                                 $stateLabels = [
                                     'IDLE' => 'Siap Melayani',
                                     'AWAITING_OPTIONS' => 'Menunggu Pilihan Cetak',
+                                    'AWAITING_REVISION_OPTIONS' => 'Menunggu Revisi Pilihan',
                                     'AWAITING_DELIVERY_LOCATION' => 'Menunggu Titik Antar',
+                                    'AWAITING_FINAL_CONFIRM' => 'Menunggu Konfirmasi Final',
                                     'AWAITING_PAYMENT_PROOF' => 'Menunggu Bukti Bayar',
                                     'HUMAN_HANDOFF' => 'Sedang Ditangani Admin',
                                 ];
@@ -95,6 +102,12 @@
                     </div>
 
                     <div class="flex items-center gap-2 flex-wrap">
+                        @if ($selectedSession->activeOrder)
+                            <a href="{{ route('admin.orders.show', $selectedSession->activeOrder) }}"
+                               class="min-h-[34px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-[#EFEDE6] border border-[#DBD8CE] text-xs font-mono font-bold text-[#0F62FE] transition">
+                                <span>Order #{{ $selectedSession->activeOrder->order_code }}</span>
+                            </a>
+                        @endif
                         <a href="{{ route('admin.orders.create', ['name' => $selectedSession->customer_name, 'phone' => $selectedSession->phone]) }}"
                            class="min-h-[34px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#141619] hover:bg-[#272A30] text-white text-xs font-semibold transition">
                             <span>+ Buat Order</span>
@@ -238,5 +251,13 @@ function showMobileChatList() {
         thread.classList.remove('flex');
     }
 }
+
+document.getElementById('chat-session-search')?.addEventListener('input', (e) => {
+    const q = (e.target.value || '').toLowerCase().trim();
+    document.querySelectorAll('.chat-session-item').forEach((item) => {
+        const hay = item.dataset.chatSearch || '';
+        item.classList.toggle('hidden', q !== '' && !hay.includes(q));
+    });
+});
 </script>
 @endpush

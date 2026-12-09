@@ -37,7 +37,10 @@
 
     <!-- Collapsible Add Tariff Form -->
     <section id="add-tariff-panel" class="hidden bg-white border border-[#E3E1DA] rounded-xl p-4 sm:p-5">
-        <h2 class="text-xs font-bold uppercase text-[#575B64] tracking-wider mb-3.5">Tambah Tarif Baru</h2>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3.5">
+            <h2 class="text-xs font-bold uppercase text-[#575B64] tracking-wider">Tambah Tarif Baru</h2>
+            <span class="text-[11px] text-[#717680]">Opsi dropdown Kalkulator Web, Form Order, dan kata kunci Bot WA otomatis ditautkan saat disimpan.</span>
+        </div>
         <form action="{{ route('admin.tariffs.store') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             @csrf
             <div>
