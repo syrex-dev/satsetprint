@@ -423,7 +423,7 @@ class WhatsAppBotService
                     $cleanFrom,
                     $session->activeOrder->id,
                     "Order *#{$session->activeOrder->order_code}* saat ini berstatus *{$session->activeOrder->status->label()}*.\n\n"
-                    .'Untuk perubahan atau pembatalan mendadak, silakan ketik *ADMIN* agar langsung dibantu operator.'
+                    .'Untuk perubahan atau pembatalan mendadak, silakan ketik *5* atau *CHAT DENGAN ADMIN* agar langsung dibantu operator.'
                 );
             }
         }
@@ -578,7 +578,7 @@ class WhatsAppBotService
                     $cleanFrom,
                     $activeOrder->id,
                     "Order *#{$activeOrder->order_code}* saat ini berstatus *{$activeOrder->status->label()}*.\n\n"
-                    .'Untuk perubahan atau pembatalan mendadak, silakan ketik *ADMIN* agar langsung dibantu operator.'
+                    .'Untuk perubahan atau pembatalan mendadak, silakan ketik *5* atau *CHAT DENGAN ADMIN* agar langsung dibantu operator.'
                 );
             }
         }
@@ -735,7 +735,7 @@ class WhatsAppBotService
             ."• Pengambilan: {$deliveryOptionLine}\n\n"
             ."Mau cetak seperti apa? *Silakan balas bebas sesuai keinginanmu.*\n"
             ."_(Boleh balas santai seperti ngobrol biasa — *Asisten AI* paham tanpa harus pakai format/shortcut kaku. Contoh: *\"Warna F4 2x jilid spiral\"*, *\"BW A4 1x antar Poltekmi - Pos Satpam\"*, atau ketik *LANJUT* untuk standar Hitam Putih A4 1x)_\n\n"
-            .'_Masih ada file lain? Kirim lagi sebelum membalas, atau ketik *ADMIN* jika butuh operator._'
+            .'_Masih ada file lain? Kirim lagi sebelum membalas, atau ketik *5* / *CHAT DENGAN ADMIN* jika butuh operator._'
         );
     }
 
@@ -1286,7 +1286,13 @@ class WhatsAppBotService
             'PRICE_LIST' => $this->reply($phone, $session->active_order_id, $this->getTariffListText($storeName, $setting)),
             'CHECK_STATUS' => $this->lookupLatestOrdersByPhone($phone, $name, $storeName, $setting),
             'PAYMENT_INFO' => $this->replyPaymentInstructions($session, $phone, $name, $storeName, $setting),
-            'HUMAN_ADMIN' => $this->startHumanHandoffFlow($session, $phone, $name, $rawText, $storeName),
+            'HUMAN_ADMIN' => $this->reply(
+                $phone,
+                $session->active_order_id,
+                $replyText !== ''
+                    ? $replyText
+                    : 'Bisa dibantu Asisten AI di sini dulu kok Kak, tapi kalau memang butuh bicara langsung dengan operator admin silakan ketik *5* atau *CHAT DENGAN ADMIN* ya.'
+            ),
             'CONFIRM_ORDER' => match (true) {
                 $activeOrder && in_array($activeOrder->status, [OrderStatus::DRAFT, OrderStatus::PENDING_CONFIRMATION], true) => $this->finalizeConfirmedOrder($session, $activeOrder, $phone, $name, $storeName, $setting),
                 default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session, $rawText)),
@@ -1297,7 +1303,7 @@ class WhatsAppBotService
                     $phone,
                     $activeOrder->id,
                     "Order *#{$activeOrder->order_code}* saat ini sudah berstatus *{$activeOrder->status->label()}*.\n\n"
-                    .'Untuk pembatalan mendadak, silakan ketik *ADMIN* agar langsung dibantu operator.'
+                    .'Untuk pembatalan mendadak, silakan ketik *5* atau *CHAT DENGAN ADMIN* agar langsung dibantu operator.'
                 ),
                 default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session, $rawText)),
             },
@@ -1316,7 +1322,7 @@ class WhatsAppBotService
                     $phone,
                     $activeOrder->id,
                     "Order *#{$activeOrder->order_code}* saat ini sudah berstatus *{$activeOrder->status->label()}*.\n\n"
-                    .'Silakan ketik *ADMIN* untuk koordinasi perubahan dengan operator.'
+                    .'Silakan ketik *5* atau *CHAT DENGAN ADMIN* untuk koordinasi perubahan dengan operator.'
                 ),
                 default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session, $rawText)),
             },
@@ -1351,7 +1357,7 @@ class WhatsAppBotService
                     $phone,
                     $activeOrder->id,
                     "Order *#{$activeOrder->order_code}* saat ini sudah berstatus *{$activeOrder->status->label()}*.\n\n"
-                    .'Silakan ketik *ADMIN* jika ingin mengubah detail order ini.'
+                    .'Silakan ketik *5* atau *CHAT DENGAN ADMIN* jika ingin mengubah detail order ini.'
                 ),
                 default => $this->reply($phone, $session->active_order_id, $replyText ?: $this->getFallbackText($name, $storeName, $session, $rawText)),
             },
@@ -1676,12 +1682,12 @@ class WhatsAppBotService
 
         return "Halo *{$name}*! Selamat datang di *{$storeName}* ({$hours}).\n\n"
             ."Perkenalkan, saya *Asisten AI {$storeName}* 🤖 yang bertugas membantu melayani pemesanan print Anda.\n"
-            ."Gak perlu terpaku shortcut — ngobrol santai pakai bahasa sehari-hari (Indonesia/Sunda) juga langsung saya pahami kok!\n\n"
+            ."Gak perlu terpaku shortcut — ngobrol santai pakai bahasa sehari-hari juga langsung saya pahami kok!\n\n"
             ."Langsung kirim file *PDF / DOCX / foto* di chat ini, tanya apa saja bebas, atau pilih menu cepat:\n\n"
             .$this->quickMenuOptionsBlock()."\n\n"
             ."🌐 *Web {$storeName}:* {$webUrl}\n"
             ."_Fungsi web: cek tarif, hitung simulasi estimasi harga cetak, & lacak antrean order._\n\n"
-            .'_Balas angka *1–5*, ketik *HARGA*, *CEK*, *BAYAR*, atau *ADMIN* kapan saja untuk bicara dengan operator._';
+            .'_Balas angka *1–5*, atau ketik *HARGA*, *CEK*, *BAYAR*, *CHAT DENGAN ADMIN*._';
     }
 
     protected function quickMenuOptionsBlock(): string
@@ -1690,7 +1696,7 @@ class WhatsAppBotService
             ."*[2] Cek Daftar Harga*\n"
             ."*[3] Cek Status Antrean*\n"
             ."*[4] Pembayaran & Konfirmasi Transfer*\n"
-            ."*[5] Chat dengan Admin*";
+            .'*[5] Chat dengan Admin*';
     }
 
     protected function publicWebUrl(): string
@@ -1752,14 +1758,14 @@ class WhatsAppBotService
         if ($session?->state === 'AWAITING_OPTIONS' && $activeOrder && $activeOrder->status === OrderStatus::DRAFT) {
             return "Halo Kak {$firstName}, file untuk order *#{$activeOrder->order_code}* sudah masuk ya.\n\n"
                 ."Tinggal balas mau cetak seperti apa (contoh: *Warna A4 2x jilid*, atau *LANJUT* untuk standar Hitam Putih A4 1x).\n"
-                .'_Ketik *BATAL* untuk batal, atau *ADMIN* jika butuh bantuan._';
+                .'_Ketik *BATAL* untuk batal, atau *5* / *CHAT DENGAN ADMIN* jika butuh operator._';
         }
 
         if ($session?->state === 'AWAITING_PAYMENT_PROOF' && $activeOrder && $activeOrder->status === OrderStatus::PENDING_CONFIRMATION) {
             return "Order *#{$activeOrder->order_code}* masih aktif Kak {$firstName}.\n\n"
                 ."• Kirim *foto bukti transfer* jika sudah transfer (atau bisa bayar tunai pas ambil/antar)\n"
                 ."• Tulis perubahan jika masih ada yang mau direvisi (misal: *tambah jilid*, *ganti F4*, *2 rangkap*)\n"
-                .'• Ketik *CEK* untuk status, *BATAL* untuk batal, atau *ADMIN*.';
+                .'• Ketik *CEK* untuk status, *BATAL* untuk batal, atau *5* / *CHAT DENGAN ADMIN*.';
         }
 
         $webUrl = $this->publicWebUrl();
@@ -1769,7 +1775,7 @@ class WhatsAppBotService
             ."Langsung kirim *file PDF / DOCX / foto* di chat ini untuk order print, tanya apa saja bebas, atau pilih menu:\n\n"
             .$this->quickMenuOptionsBlock()."\n\n"
             ."🌐 {$webUrl} _(cek tarif, hitung simulasi biaya & lacak antrean)_\n\n"
-            .'_Balas angka *1–5*, atau ketik *MENU*, *HARGA*, *CEK*, *BAYAR*, atau *ADMIN* untuk operator._';
+            .'_Balas angka *1–5*, atau ketik *MENU*, *HARGA*, *CEK*, *BAYAR*, atau *CHAT DENGAN ADMIN*._';
     }
 
     protected function startHumanHandoffFlow(WaChatSession $session, string $phone, string $name, string $text, string $storeName): array
@@ -1819,24 +1825,15 @@ class WhatsAppBotService
         $normalized = trim(preg_replace('/\s+/', ' ', $lowerText) ?? $lowerText);
         $stripped = rtrim($normalized, " \t\n\r\0\x0B?!.,");
 
-        $exact = [
-            '5', 'no 5', 'nomor 5', 'admin', 'min', 'cs', 'operator',
-            'chat admin', 'chat dengan admin', 'chat sama admin',
-            'hubungi admin', 'bicara dengan admin', 'tanya admin', 'live chat',
-        ];
-
-        if (in_array($stripped, $exact, true)) {
-            return true;
-        }
-
-        if (str_starts_with($normalized, 'admin ') || str_starts_with($normalized, 'cs ')) {
-            return true;
-        }
-
-        return (bool) preg_match(
-            '/\b(chat|hubungi|hubungin|bicara|ngobrol|minta|mau|butuh|pilih|sambung\w*|terhubung)\b.{0,25}\b(admin|cs|operator|penjual)\b/i',
-            $normalized
-        );
+        return in_array($stripped, [
+            '5',
+            'no 5',
+            'nomor 5',
+            'chat admin',
+            'chat dengan admin',
+            '/admin',
+            '#admin',
+        ], true);
     }
 
     protected function isExactShortGreeting(string $stripped): bool

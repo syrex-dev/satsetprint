@@ -65,6 +65,7 @@ class WhatsAppPrintBotTest extends TestCase
         $menu->assertStatus(200);
         $this->assertStringContainsString('Asisten AI', $menu->json('reply'));
         $this->assertStringNotContainsString('bukan admin', $menu->json('reply'));
+        $this->assertStringNotContainsString('Indonesia/Sunda', $menu->json('reply'));
         $this->assertStringContainsString('ngobrol santai', $menu->json('reply'));
         $this->assertStringContainsString('Fungsi web:', $menu->json('reply'));
         $this->assertStringContainsString('[1] Kirim File & Order Print', $menu->json('reply'));
@@ -193,6 +194,15 @@ class WhatsAppPrintBotTest extends TestCase
 
     public function test_human_handoff_pauses_bot_and_resumes_cleanly(): void
     {
+        // Typing "min" or "admin" does NOT bypass the bot into human handoff
+        $bareMin = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628111222333',
+            'name' => 'Siti',
+            'message' => 'min',
+        ])->assertStatus(200);
+        $this->assertNull($bareMin->json('handoff'));
+        $this->assertFalse(WaChatSession::where('phone', '628111222333')->firstOrFail()->isHumanHandoffActive());
+
         $handoff = $this->postJson('/api/whatsapp/webhook', [
             'from' => '628111222333',
             'name' => 'Siti',
