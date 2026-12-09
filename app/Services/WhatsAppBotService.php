@@ -1675,7 +1675,7 @@ class WhatsAppBotService
         $webUrl = $this->publicWebUrl();
 
         return "Halo *{$name}*! Selamat datang di *{$storeName}* ({$hours}).\n\n"
-            ."Perkenalkan, saya *Asisten AI {$storeName}* 🤖 yang bertugas membantu melayani pemesanan print Anda (bukan admin manusia langsung).\n"
+            ."Perkenalkan, saya *Asisten AI {$storeName}* 🤖 yang bertugas membantu melayani pemesanan print Anda.\n"
             ."Gak perlu terpaku shortcut — ngobrol santai pakai bahasa sehari-hari (Indonesia/Sunda) juga langsung saya pahami kok!\n\n"
             ."Langsung kirim file *PDF / DOCX / foto* di chat ini, tanya apa saja bebas, atau pilih menu cepat:\n\n"
             .$this->quickMenuOptionsBlock()."\n\n"
@@ -1690,7 +1690,7 @@ class WhatsAppBotService
             ."*[2] Cek Daftar Harga*\n"
             ."*[3] Cek Status Antrean*\n"
             ."*[4] Pembayaran & Konfirmasi Transfer*\n"
-            .'*[5] Chat dengan Admin (Operator Manusia)*';
+            ."*[5] Chat dengan Admin*";
     }
 
     protected function publicWebUrl(): string
@@ -1764,7 +1764,7 @@ class WhatsAppBotService
 
         $webUrl = $this->publicWebUrl();
 
-        return "Halo Kak {$firstName}! Saya *Asisten AI {$storeName}* 🤖 yang bertugas melayani pesanan print Anda (bukan admin manusia langsung).\n\n"
+        return "Halo Kak {$firstName}! Saya *Asisten AI {$storeName}* 🤖 yang bertugas melayani pesanan print Anda.\n\n"
             ."Gak perlu terpaku shortcut — ngobrol santai pakai bahasa sehari-hari juga langsung saya pahami kok.\n\n"
             ."Langsung kirim *file PDF / DOCX / foto* di chat ini untuk order print, tanya apa saja bebas, atau pilih menu:\n\n"
             .$this->quickMenuOptionsBlock()."\n\n"

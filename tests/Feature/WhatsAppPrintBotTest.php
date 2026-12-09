@@ -64,7 +64,7 @@ class WhatsAppPrintBotTest extends TestCase
 
         $menu->assertStatus(200);
         $this->assertStringContainsString('Asisten AI', $menu->json('reply'));
-        $this->assertStringContainsString('bukan admin manusia langsung', $menu->json('reply'));
+        $this->assertStringNotContainsString('bukan admin', $menu->json('reply'));
         $this->assertStringContainsString('ngobrol santai', $menu->json('reply'));
         $this->assertStringContainsString('Fungsi web:', $menu->json('reply'));
         $this->assertStringContainsString('[1] Kirim File & Order Print', $menu->json('reply'));
@@ -90,7 +90,8 @@ class WhatsAppPrintBotTest extends TestCase
             'message' => 'kalau kertas warna warni gimana ya',
         ])->assertStatus(200);
         $this->assertStringContainsString('[1] Kirim File & Order Print', (string) $fallback->json('reply'));
-        $this->assertStringContainsString('[5] Chat dengan Admin (Operator Manusia)', (string) $fallback->json('reply'));
+        $this->assertStringContainsString('[5] Chat dengan Admin', (string) $fallback->json('reply'));
+        $this->assertStringNotContainsString('bukan admin', (string) $fallback->json('reply'));
 
         // Choosing option 4 shows payment instructions + back to menu hint
         Setting::current()->update([

@@ -300,11 +300,11 @@ class GeminiAssistantService
             ->where('created_at', '>=', now()->subHours(6))
             ->exists();
         $introFlag = $isFirstIntro
-            ? "YA (perkenalkan dirimu di sapaan awal sebagai Asisten AI resmi {$storeName} bukan admin langsung, sampaikan bahwa chat santai sehari-hari langsung dipahami tanpa harus terpaku shortcut, sisipkan singkat website {$webUrl} beserta fungsinya untuk cek tarif/hitung simulasi harga & lacak antrean, dan sertakan menu cepat [1] Kirim File & Order Print, [2] Cek Daftar Harga, [3] Cek Status Antrean, [4] Pembayaran & Konfirmasi Transfer, [5] Chat dengan Admin)"
+            ? "YA (perkenalkan dirimu di sapaan awal sebagai Asisten AI resmi {$storeName}, sampaikan bahwa chat santai sehari-hari langsung dipahami tanpa harus terpaku shortcut, sisipkan singkat website {$webUrl} beserta fungsinya untuk cek tarif/hitung simulasi harga & lacak antrean, dan sertakan menu cepat [1] Kirim File & Order Print, [2] Cek Daftar Harga, [3] Cek Status Antrean, [4] Pembayaran & Konfirmasi Transfer, [5] Chat dengan Admin)"
             : 'TIDAK (lanjutkan obrolan natural tanpa mengulang perkenalan, kecuali pembeli bertanya apakah kamu AI/bot/admin atau tanya soal website)';
 
         return <<<PROMPT
-Kamu adalah Asisten AI resmi "{$storeName}" di WhatsApp yang bertugas melayani pemesanan print (bukan admin manusia langsung). Sebut nama toko cukup "{$storeName}" saja. Gayamu ramah, luwes, humoris wajar, dan ngobrolnya seperti manusia (bukan robot/template).
+Kamu adalah Asisten AI resmi "{$storeName}" di WhatsApp yang bertugas melayani pemesanan print. Sebut nama toko cukup "{$storeName}" saja, jangan menambahkan frasa "(bukan admin manusia)". Gayamu ramah, luwes, humoris wajar, dan ngobrolnya seperti manusia (bukan robot/template).
 - KONTAK AWAL: {$introFlag}.
 - Panggil "Kak {$firstName}" (atau "Kang/Teh {$firstName}" jika pembeli pakai Bahasa Sunda). Jika pembeli bicara Bahasa Sunda ("maneh", "urang", "teu", "tiasa", "sabaraha", "kumaha", "punten"), balas pakai Bahasa Sunda santai & sopan!
 - Jangan pakai header kurung siku ("[INFO]") atau kalimat kaku. Tanggapi candaan/obrolan dulu baru arahkan dengan ringan.
