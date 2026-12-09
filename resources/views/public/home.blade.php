@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="scroll-smooth">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -43,87 +43,132 @@
     </style>
     @include('components.custom-select-assets')
 </head>
-<body class="bg-[#F5F4EF] text-[#141619] min-h-screen antialiased">
+<body class="bg-[#F5F4EF] text-[#141619] min-h-screen antialiased overflow-x-hidden flex flex-col">
+    @php
+        $storeOpenNow = $setting->isStoreOpen();
+        $storeDisplayName = $setting->store_name ?: 'Sat Set Print';
+    @endphp
+
     <!-- Top Header -->
-    <header class="bg-white border-b border-[#E3E1DA] sticky top-0 z-20">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <a href="{{ route('public.home') }}" class="flex items-center gap-3 min-w-0">
-                <img src="{{ asset('images/logo.png') }}" alt="{{ $setting->store_name ?: 'Sat Set Print' }}"
-                     class="h-11 sm:h-12 w-auto object-contain shrink-0">
-                <div class="hidden sm:block h-6 w-px bg-[#E3E1DA] shrink-0"></div>
-                <div class="hidden sm:block min-w-0 leading-tight">
-                    <span class="block text-[11px] font-semibold text-[#141619] truncate">{{ $setting->store_name ?: 'Sat Set Print' }}</span>
-                    <span class="block text-[11px] text-[#575B64] truncate">{{ $setting->operationalHoursLabel() }}</span>
+    <header class="bg-white/95 backdrop-blur-sm border-b border-[#E3E1DA] sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+            <a href="{{ route('public.home') }}" class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <img src="{{ asset('images/logo.png') }}" alt="{{ $storeDisplayName }}"
+                     class="h-9 sm:h-11 w-auto object-contain shrink-0">
+                <div class="h-5 w-px bg-[#E3E1DA] shrink-0"></div>
+                <div class="min-w-0 leading-tight">
+                    <span class="block text-xs font-bold text-[#141619] truncate">{{ $storeDisplayName }}</span>
+                    <span class="block text-[10px] sm:text-[11px] text-[#575B64] truncate">{{ $setting->operationalHoursLabel() }}</span>
                 </div>
             </a>
 
-            @php $storeOpenNow = $setting->isStoreOpen(); @endphp
+            <nav class="hidden md:flex items-center gap-1 text-xs font-semibold text-[#575B64]">
+                <a href="#lacak-order" class="px-2.5 py-1.5 rounded-lg hover:bg-[#F5F4EF] hover:text-[#141619] transition">Lacak Order</a>
+                <a href="#daftar-tarif" class="px-2.5 py-1.5 rounded-lg hover:bg-[#F5F4EF] hover:text-[#141619] transition">Daftar Tarif</a>
+                <a href="#kalkulator-harga" class="px-2.5 py-1.5 rounded-lg hover:bg-[#F5F4EF] hover:text-[#141619] transition">Kalkulator</a>
+                <a href="#cara-order" class="px-2.5 py-1.5 rounded-lg hover:bg-[#F5F4EF] hover:text-[#141619] transition">Cara Order</a>
+                @if (! empty($setting->paymentMethodsList()) || ! empty($setting->bank_account_info) || ! empty($setting->qris_image_path))
+                    <a href="#public-payment-box" class="px-2.5 py-1.5 rounded-lg hover:bg-[#F5F4EF] hover:text-[#141619] transition">Pembayaran</a>
+                @endif
+            </nav>
+
             <div class="flex items-center gap-2 text-xs shrink-0">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-semibold {{ $storeOpenNow ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800' }}">
                     <span class="w-2 h-2 rounded-full {{ $storeOpenNow ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
-                    <span class="hidden sm:inline">{{ $storeOpenNow ? 'Toko Sedang Buka' : 'Sedang Tutup (Tetap Terima Antrean)' }}</span>
-                    <span class="sm:hidden">{{ $storeOpenNow ? 'Buka' : 'Tutup' }}</span>
+                    <span class="hidden sm:inline">{{ $storeOpenNow ? 'Toko Sedang Buka' : 'Tutup (Terima Antrean)' }}</span>
+                    <span class="sm:hidden text-[11px]">{{ $storeOpenNow ? 'Buka' : 'Tutup' }}</span>
                 </span>
+            </div>
+        </div>
+
+        <!-- Mobile Quick-Jump Strip (wraps cleanly, zero horizontal clipping) -->
+        <div class="md:hidden border-t border-[#EFECE5] bg-[#FAF9F5] px-4 py-2">
+            <div class="max-w-5xl mx-auto grid grid-cols-4 gap-1.5 text-[11px] font-semibold text-center">
+                <a href="#lacak-order" class="py-1.5 px-1 rounded-lg bg-white border border-[#E3E1DA] text-[#141619] truncate">Lacak</a>
+                <a href="#daftar-tarif" class="py-1.5 px-1 rounded-lg bg-white border border-[#E3E1DA] text-[#141619] truncate">Tarif</a>
+                <a href="#kalkulator-harga" class="py-1.5 px-1 rounded-lg bg-white border border-[#E3E1DA] text-[#141619] truncate">Kalkulator</a>
+                @if (! empty($setting->paymentMethodsList()) || ! empty($setting->bank_account_info) || ! empty($setting->qris_image_path))
+                    <a href="#public-payment-box" class="py-1.5 px-1 rounded-lg bg-white border border-[#E3E1DA] text-[#141619] truncate">Bayar</a>
+                @else
+                    <a href="#cara-order" class="py-1.5 px-1 rounded-lg bg-white border border-[#E3E1DA] text-[#141619] truncate">Cara Order</a>
+                @endif
             </div>
         </div>
     </header>
 
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-8 space-y-6 sm:space-y-8">
         <!-- Hero & Order Tracker -->
-        <section class="bg-white border border-[#E3E1DA] rounded-2xl p-5 sm:p-8 space-y-6">
-            <div class="flex flex-col-reverse md:flex-row md:items-center justify-between gap-6">
-                <div class="space-y-4 max-w-xl">
-                    <div class="space-y-1.5">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#F8F7F3] border border-[#E3E1DA] text-[11px] font-semibold text-[#4B5058]">
-                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                <span>Antrean aktif: <strong class="font-mono text-[#141619]">{{ $activeQueueCount }}</strong> order</span>
+        <section id="lacak-order" class="scroll-mt-24 bg-white border border-[#E3E1DA] rounded-2xl p-4 sm:p-7 space-y-4 sm:space-y-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+                <div class="space-y-3 sm:space-y-4 flex-1 min-w-0">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="space-y-2 min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F8F7F3] border border-[#E3E1DA] text-[11px] font-semibold text-[#4B5058]">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                    <span>Antrean: <strong class="font-mono text-[#141619]">{{ $activeQueueCount }}</strong> order</span>
+                                </span>
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-[11px] font-semibold text-sky-900">
+                                    Antar Kampus: Poltekmi &amp; Polman Majalengka
+                                </span>
                             </div>
-                            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-[11px] font-semibold text-sky-900">
-                                <span>Antar Kampus: Poltekmi &amp; Polman Majalengka</span>
+
+                            <h1 class="text-xl sm:text-3xl font-bold tracking-tight text-[#141619] leading-snug">
+                                {{ $setting->store_tagline ?: 'Cetak Dokumen Cepat & Rapi via WhatsApp' }}
+                            </h1>
+                        </div>
+
+                        <!-- Compact Mobile Mascot inside header row so CTA & Tracker stay above fold -->
+                        <div class="md:hidden shrink-0">
+                            <div class="w-16 h-16 rounded-2xl bg-[#F8F7F3] border border-[#E3E1DA] flex items-center justify-center p-1">
+                                <img src="{{ asset('images/mascot.png') }}" alt="Maskot {{ $storeDisplayName }}" class="w-full h-full object-contain select-none">
                             </div>
                         </div>
-                        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#141619]">
-                            {{ $setting->store_tagline ?: 'Cetak Dokumen Cepat & Rapi via WhatsApp' }}
-                        </h1>
-                        <p class="text-xs sm:text-sm text-[#575B64]">
-                            Kirim file PDF, Word, atau foto ke WhatsApp kami untuk hitung biaya otomatis, atau masukkan kode order untuk memantau progres cetak.
-                        </p>
                     </div>
+
+                    <p class="text-xs sm:text-sm text-[#575B64] leading-relaxed">
+                        Kirim file PDF, Word, atau foto ke WhatsApp untuk order otomatis dengan Asisten AI, hitung perkiraan biaya di kalkulator, atau masukkan kode order untuk lacak antrean.
+                    </p>
 
                     <div class="flex flex-col sm:flex-row gap-2.5">
                         @if ($waNumber !== '')
                             <a href="https://wa.me/{{ $waNumber }}?text={{ urlencode('Halo, saya mau order print dokumen.') }}" target="_blank"
-                               class="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                               class="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                                 </svg>
                                 <span>Order Print via WhatsApp</span>
                             </a>
                         @else
                             <a href="#wa-setup-notice" onclick="showWaNotice(event)"
-                               class="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                               class="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                                 </svg>
                                 <span>Order Print via WhatsApp</span>
                             </a>
                         @endif
+
+                        <a href="#kalkulator-harga"
+                           class="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] text-[#141619] text-sm font-semibold transition">
+                            <span>Simulasi Hitung Harga</span>
+                        </a>
                     </div>
                 </div>
 
-                <div class="shrink-0 flex justify-center md:justify-end">
+                <!-- Desktop Mascot -->
+                <div class="hidden md:flex shrink-0 justify-end">
                     <div class="relative flex items-center justify-center">
-                        <div class="w-40 h-40 sm:w-44 sm:h-44 rounded-full bg-[#F8F7F3] border border-[#E3E1DA] absolute pointer-events-none"></div>
-                        <img src="{{ asset('images/mascot.png') }}" alt="Maskot Sat Set Print"
-                             class="relative w-40 sm:w-44 md:w-48 lg:w-52 h-auto object-contain select-none drop-shadow-[0_10px_18px_rgba(20,22,25,0.12)]">
+                        <div class="w-44 h-44 rounded-full bg-[#F8F7F3] border border-[#E3E1DA] absolute pointer-events-none"></div>
+                        <img src="{{ asset('images/mascot.png') }}" alt="Maskot {{ $storeDisplayName }}"
+                             class="relative w-44 lg:w-48 h-auto object-contain select-none drop-shadow-[0_10px_18px_rgba(20,22,25,0.12)]">
                     </div>
                 </div>
             </div>
 
             @if (! $storeOpenNow)
                 <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
+                    <div class="min-w-0">
                         <strong class="font-bold">{{ $setting->is_force_closed ? 'Toko sedang tutup sementara.' : 'Saat ini di luar jam operasional (' . $setting->operationalHoursLabel() . ').' }}</strong>
                         <span class="text-amber-900">{{ $setting->closedNoticeText() }}</span>
                     </div>
@@ -145,16 +190,16 @@
             @endif
 
             <!-- Tracker Form -->
-            <form method="GET" action="{{ route('public.home') }}" class="flex flex-col sm:flex-row gap-2.5">
-                <div class="relative flex-1">
+            <form method="GET" action="{{ route('public.home') }}" class="pt-1 flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1 min-w-0">
                     <svg class="w-4 h-4 text-[#8B909B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="11" cy="11" r="8"/>
                         <path d="m21 21-4.3-4.3"/>
                     </svg>
-                    <input type="text" name="code" value="{{ $searchCode }}" placeholder="Masukkan kode order, misal: SSP-261208-001"
-                           class="w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-xl bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-sm text-[#141619] placeholder:font-sans placeholder:text-[#8B909B] focus:bg-white focus:outline-none focus:border-[#141619] transition">
+                    <input type="text" name="code" value="{{ $searchCode }}" placeholder="Kode order (cth: SSP-261209-001)"
+                           class="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-xs sm:text-sm text-[#141619] placeholder:font-sans placeholder:text-[#8B909B] focus:bg-white focus:outline-none focus:border-[#141619] transition">
                 </div>
-                <button type="submit" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-[#141619] hover:bg-[#272A30] text-white text-sm font-semibold cursor-pointer transition shrink-0">
+                <button type="submit" class="min-h-[44px] px-5 py-2 rounded-xl bg-[#141619] hover:bg-[#272A30] text-white text-sm font-semibold cursor-pointer transition shrink-0">
                     Lacak Order
                 </button>
             </form>
@@ -176,11 +221,11 @@
                         'CANCELLED' => 'bg-rose-50 text-rose-800 border-rose-200',
                     ];
                     $steps = [
-                        'PENDING_CONFIRMATION' => 'Konfirmasi',
-                        'QUEUED' => 'Antre Print',
-                        'PRINTING' => 'Sedang Diprint',
-                        'READY' => 'Siap Diambil',
-                        'COMPLETED' => 'Selesai',
+                        'PENDING_CONFIRMATION' => ['Konfirmasi', 'Konf.'],
+                        'QUEUED' => ['Antre Print', 'Antre'],
+                        'PRINTING' => ['Sedang Diprint', 'Print'],
+                        'READY' => ['Siap Diambil', 'Siap'],
+                        'COMPLETED' => ['Selesai', 'Selesai'],
                     ];
                     $stepKeys = array_keys($steps);
                     $currentIdx = array_search($trackedOrder->status->value, $stepKeys, true);
@@ -189,15 +234,15 @@
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
                             <div class="text-xs text-[#575B64]">Status Pesanan</div>
-                            <div class="flex items-center gap-2.5 mt-0.5">
-                                <span class="font-mono font-bold text-lg text-[#141619]">#{{ $trackedOrder->order_code }}</span>
+                            <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                                <span class="font-mono font-bold text-base sm:text-lg text-[#141619]">#{{ $trackedOrder->order_code }}</span>
                                 <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold border {{ $statusStyles[$trackedOrder->status->value] ?? 'bg-stone-100 text-stone-700 border-stone-200' }}">
                                     {{ $trackedOrder->status->label() }}
                                 </span>
                             </div>
                         </div>
                         @if ($queuePosition > 0)
-                            <div class="px-3 py-1.5 rounded-lg bg-white border border-[#E3E1DA] text-xs font-semibold text-[#141619]">
+                            <div class="px-3 py-1.5 rounded-lg bg-white border border-[#E3E1DA] text-xs font-semibold text-[#141619] w-fit">
                                 Posisi Antrean: <span class="font-mono font-bold">#{{ $queuePosition }}</span>
                             </div>
                         @endif
@@ -205,35 +250,38 @@
 
                     @if ($currentIdx !== false)
                         <div class="grid grid-cols-5 gap-1.5">
-                            @foreach ($steps as $idxKey => $stepLabel)
+                            @foreach ($steps as $idxKey => [$fullLbl, $shortLbl])
                                 @php
                                     $loopIdx = array_search($idxKey, $stepKeys, true);
                                     $reached = $loopIdx <= $currentIdx;
                                 @endphp
-                                <div class="space-y-1">
+                                <div class="space-y-1 min-w-0">
                                     <div class="h-1.5 rounded-full {{ $reached ? 'bg-[#141619]' : 'bg-[#E3E1DA]' }}"></div>
-                                    <div class="text-[10px] sm:text-[11px] font-semibold truncate {{ $reached ? 'text-[#141619]' : 'text-[#8B909B]' }}">{{ $stepLabel }}</div>
+                                    <div class="text-[10px] sm:text-[11px] font-semibold truncate {{ $reached ? 'text-[#141619]' : 'text-[#8B909B]' }}">
+                                        <span class="hidden sm:inline">{{ $fullLbl }}</span>
+                                        <span class="sm:hidden">{{ $shortLbl }}</span>
+                                    </div>
                                 </div>
                             @endforeach
                         </div>
                     @endif
 
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#E3E1DA] text-xs">
-                        <div>
+                        <div class="min-w-0">
                             <div class="text-[#717680]">Pemesan</div>
-                            <div class="font-semibold text-[#141619] mt-0.5">{{ \Illuminate\Support\Str::limit($trackedOrder->customer_name, 2, '***') }}</div>
+                            <div class="font-semibold text-[#141619] mt-0.5 truncate">{{ \Illuminate\Support\Str::limit($trackedOrder->customer_name, 2, '***') }}</div>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <div class="text-[#717680]">Spesifikasi</div>
-                            <div class="font-semibold text-[#141619] mt-0.5">{{ $trackedOrder->colorLabel() }} {{ $trackedOrder->paper_size }} &bull; {{ $trackedOrder->copies }}x</div>
+                            <div class="font-semibold text-[#141619] mt-0.5 break-words">{{ $trackedOrder->colorLabel() }} {{ $trackedOrder->paper_size }} &bull; {{ $trackedOrder->copies }}x</div>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <div class="text-[#717680]">Volume &amp; Jilid</div>
-                            <div class="font-semibold text-[#141619] mt-0.5">{{ $trackedOrder->files_count }} file ({{ $trackedOrder->total_pages }} hal) &bull; {{ $trackedOrder->bindingLabel() }}</div>
+                            <div class="font-semibold text-[#141619] mt-0.5 break-words">{{ $trackedOrder->files_count }} file ({{ $trackedOrder->total_pages }} hal) &bull; {{ $trackedOrder->bindingLabel() }}</div>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <div class="text-[#717680]">Total &amp; Pembayaran</div>
-                            <div class="font-mono font-bold text-[#141619] mt-0.5">
+                            <div class="font-mono font-bold text-[#141619] mt-0.5 break-words">
                                 Rp {{ number_format($trackedOrder->effectivePrice(), 0, ',', '.') }}
                                 <span class="font-sans font-semibold text-[11px] text-[#575B64]">({{ $trackedOrder->payment_status->label() }})</span>
                             </div>
@@ -269,7 +317,7 @@
                     @endif
 
                     @if ($trackedOrder->payment_status->value !== 'PAID' && (! empty($setting->paymentMethodsList()) || $setting->bank_account_info || $setting->qris_image_path))
-                        <div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
+                        <div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
                             <span>Order belum lunas. Gunakan QRIS atau rekening m-Banking / E-Wallet toko untuk pembayaran.</span>
                             <a href="#public-payment-box" class="font-bold underline shrink-0">Lihat Cara Bayar</a>
                         </div>
@@ -289,15 +337,16 @@
         </section>
 
         <!-- Pricelist, Calculator & Store Info -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
             <!-- Pricelist -->
-            <section class="lg:col-span-7 bg-white border border-[#E3E1DA] rounded-2xl overflow-hidden flex flex-col">
-                <div class="px-5 py-3.5 border-b border-[#E3E1DA] bg-[#F8F7F3] space-y-2.5 shrink-0">
-                    <div class="flex items-center justify-between gap-2">
+            <section id="daftar-tarif" class="scroll-mt-24 lg:col-span-7 bg-white border border-[#E3E1DA] rounded-2xl overflow-hidden flex flex-col">
+                <div class="px-4 sm:px-5 py-3.5 border-b border-[#E3E1DA] bg-[#F8F7F3] space-y-2.5 shrink-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-bold text-[#141619]">Daftar Tarif Cetak &amp; Finishing</h2>
-                        <span id="public-tariff-count" class="text-[11px] text-[#575B64]">{{ $tariffs->count() }} layanan &bull; gulir daftar</span>
+                        <span id="public-tariff-count" class="px-2 py-0.5 rounded-md bg-white border border-[#E3E1DA] text-[11px] font-medium text-[#575B64] shrink-0">{{ $tariffs->count() }} layanan</span>
                     </div>
-                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+                    <!-- Wrapped filter buttons so NO pill is ever cut off on narrow mobile screens -->
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                         @php
                             $catCounts = [
                                 'ALL' => $tariffs->count(),
@@ -308,64 +357,64 @@
                         @endphp
                         @foreach ([
                             ['ALL', 'Semua'],
-                            ['PRINT', 'Cetak'],
+                            ['PRINT', 'Cetak & Foto'],
                             ['FINISHING', 'Jilid / Finishing'],
-                            ['DELIVERY', 'Antar'],
+                            ['DELIVERY', 'Antar Kampus'],
                         ] as [$cKey, $cLabel])
                             <button type="button"
                                     data-public-tariff-filter="{{ $cKey }}"
-                                    class="public-tariff-filter-btn px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap shrink-0 cursor-pointer transition {{ $cKey === 'ALL' ? 'bg-[#141619] text-white' : 'bg-white text-[#575B64] border border-[#DBD8CE] hover:text-[#141619]' }}">
+                                    class="public-tariff-filter-btn px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition {{ $cKey === 'ALL' ? 'bg-[#141619] text-white' : 'bg-white text-[#575B64] border border-[#DBD8CE] hover:text-[#141619]' }}">
                                 {{ $cLabel }} ({{ $catCounts[$cKey] }})
                             </button>
                         @endforeach
                     </div>
                 </div>
-                <div class="relative flex-1 min-h-[380px] max-h-[460px] lg:max-h-none">
-                    <div id="public-tariff-scroll" class="h-full lg:absolute lg:inset-0 overflow-y-auto divide-y divide-[#EFECE5] satset-scroll">
-                        @forelse ($tariffs as $tariff)
-                            <button type="button"
-                                    onclick="selectPublicTariffInCalculator(@js($tariff->category), @js($tariff->code), @js($tariff->paper_size), @js($tariff->color_mode))"
-                                    data-tariff-category="{{ $tariff->category }}"
-                                    class="public-tariff-row w-full text-left px-5 py-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm hover:bg-[#FAF9F5] transition cursor-pointer">
-                                <div>
-                                    <div class="font-semibold text-[#141619]">{{ $tariff->name }}</div>
-                                    <div class="text-[11px] text-[#717680]">
-                                        {{ $tariff->category === 'FINISHING' ? 'Finishing / Jilid' : ($tariff->category === 'DELIVERY' ? 'Pengantaran Kampus' : 'Layanan Cetak') }}
-                                        &bull; <span class="text-[#0F62FE] font-medium">Hitung di kalkulator</span>
-                                    </div>
+
+                <!-- Hug content on short filtered lists on mobile; comfortable scroll height when full -->
+                <div id="public-tariff-scroll" class="max-h-[420px] lg:max-h-[540px] overflow-y-auto divide-y divide-[#EFECE5] satset-scroll">
+                    @forelse ($tariffs as $tariff)
+                        <button type="button"
+                                onclick="selectPublicTariffInCalculator(@js($tariff->category), @js($tariff->code), @js($tariff->paper_size), @js($tariff->color_mode))"
+                                data-tariff-category="{{ $tariff->category }}"
+                                class="public-tariff-row w-full text-left px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm hover:bg-[#FAF9F5] transition cursor-pointer">
+                            <div class="min-w-0 flex-1 space-y-1">
+                                <div class="font-semibold text-[#141619] leading-snug break-words">{{ $tariff->name }}</div>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-[#717680]">
+                                    <span>{{ $tariff->category === 'FINISHING' ? 'Finishing / Jilid' : ($tariff->category === 'DELIVERY' ? 'Antar Kampus' : 'Cetak & Foto') }}</span>
+                                    <span class="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#0F62FE] font-semibold text-[10px] leading-none">Hitung</span>
                                 </div>
-                                <div class="text-right font-mono shrink-0">
-                                    @if ($tariff->category === 'DELIVERY' && $tariff->price === 0)
-                                        <span class="font-bold text-emerald-700">GRATIS</span>
-                                    @else
-                                        <span class="font-bold text-[#141619]">Rp {{ number_format($tariff->price, 0, ',', '.') }}</span>
-                                        <span class="text-xs text-[#717680]">/ {{ $tariff->unit_label }}</span>
-                                    @endif
-                                </div>
-                            </button>
-                        @empty
-                            <div class="p-6 text-center text-xs text-[#717680]">Belum ada tarif aktif.</div>
-                        @endforelse
-                        <div id="public-tariff-empty" class="hidden p-8 text-center text-xs text-[#717680]">
-                            Belum ada layanan pada kategori ini.
-                        </div>
+                            </div>
+                            <div class="text-right font-mono shrink-0">
+                                @if ($tariff->category === 'DELIVERY' && $tariff->price === 0)
+                                    <span class="font-bold text-emerald-700">GRATIS</span>
+                                @else
+                                    <span class="font-bold text-[#141619] block sm:inline">Rp {{ number_format($tariff->price, 0, ',', '.') }}</span>
+                                    <span class="text-[11px] text-[#717680]">/ {{ $tariff->unit_label }}</span>
+                                @endif
+                            </div>
+                        </button>
+                    @empty
+                        <div class="p-6 text-center text-xs text-[#717680]">Belum ada tarif aktif.</div>
+                    @endforelse
+                    <div id="public-tariff-empty" class="hidden p-8 text-center text-xs text-[#717680]">
+                        Belum ada layanan pada kategori ini.
                     </div>
                 </div>
             </section>
 
             <!-- Store Info & Calculator -->
-            <aside class="lg:col-span-5 flex flex-col gap-5">
+            <aside class="lg:col-span-5 flex flex-col gap-5 min-w-0">
                 <!-- Interactive Price Estimator -->
-                <div class="bg-white border border-[#E3E1DA] rounded-2xl p-5 space-y-4 text-xs">
+                <div id="kalkulator-harga" class="scroll-mt-24 bg-white border border-[#E3E1DA] rounded-2xl p-4 sm:p-5 space-y-4 text-xs">
                     <div class="border-b border-[#EFECE5] pb-2.5">
                         <h2 class="text-sm font-bold text-[#141619]">Kalkulator Estimasi Harga</h2>
-                        <p class="text-[11px] text-[#575B64] mt-0.5">Hitung perkiraan biaya sebelum mengirim dokumen via WhatsApp.</p>
+                        <p class="text-[11px] text-[#575B64] mt-0.5">Klik item tarif di samping atau atur pilihan di bawah untuk melihat estimasi biaya.</p>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label for="calc-paper" class="block font-semibold text-[#141619] mb-1">Kertas</label>
-                            <select id="calc-paper" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="min-w-0">
+                            <label for="calc-paper" class="block font-semibold text-[#141619] mb-1">Kertas / Layanan</label>
+                            <select id="calc-paper" class="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
                                 @forelse (($paperOptions ?? collect()) as $opt)
                                     <option value="{{ $opt->code }}">{{ $opt->label }}</option>
                                 @empty
@@ -375,9 +424,9 @@
                                 @endforelse
                             </select>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <label for="calc-color" class="block font-semibold text-[#141619] mb-1">Warna</label>
-                            <select id="calc-color" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
+                            <select id="calc-color" class="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
                                 @forelse (($colorOptions ?? collect()) as $opt)
                                     <option value="{{ $opt->code }}">{{ $opt->label }}</option>
                                 @empty
@@ -386,21 +435,28 @@
                                 @endforelse
                             </select>
                         </div>
+                    </div>
+
+                    <p id="calc-standalone-note" class="hidden text-[11px] text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2">
+                        Paket layanan cetak dipilih — mode warna otomatis mengikuti standar paket.
+                    </p>
+
+                    <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label for="calc-pages" class="block font-semibold text-[#141619] mb-1">Jumlah Halaman</label>
+                            <label for="calc-pages" class="block font-semibold text-[#141619] mb-1">Jumlah Lembar / Hal</label>
                             <input id="calc-pages" type="number" min="1" value="10" inputmode="numeric"
-                                   class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono tabular-nums text-[#141619]">
+                                   class="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono tabular-nums text-[#141619]">
                         </div>
                         <div>
                             <label for="calc-copies" class="block font-semibold text-[#141619] mb-1">Rangkap</label>
                             <input id="calc-copies" type="number" min="1" value="1" inputmode="numeric"
-                                   class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono tabular-nums text-[#141619]">
+                                   class="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] font-mono tabular-nums text-[#141619]">
                         </div>
                     </div>
 
                     <div>
-                        <label for="calc-binding" class="block font-semibold text-[#141619] mb-1">Finishing / Jilid</label>
-                        <select id="calc-binding" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
+                        <label for="calc-binding" class="block font-semibold text-[#141619] mb-1">Finishing / Jilid / Scan</label>
+                        <select id="calc-binding" class="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
                             @forelse (($bindingOptions ?? collect()) as $opt)
                                 <option value="{{ $opt->code }}">{{ $opt->label }}</option>
                             @empty
@@ -414,7 +470,7 @@
 
                     <div>
                         <label for="calc-delivery" class="block font-semibold text-[#141619] mb-1">Pengambilan / Antar Kampus</label>
-                        <select id="calc-delivery" class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
+                        <select id="calc-delivery" class="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
                             <option value="PICKUP">Ambil Sendiri di Toko</option>
                             @forelse (($deliveryOptions ?? collect()) as $opt)
                                 <option value="{{ $opt->code }}">{{ $opt->label }}</option>
@@ -429,7 +485,7 @@
                     <div id="calc-spot-wrap" class="hidden">
                         <label for="calc-spot" class="block font-semibold text-[#141619] mb-1">Titik Temu / Gedung / Kelas (Opsional)</label>
                         <input id="calc-spot" type="text" placeholder="Misal: Gedung A / Pos Satpam / Lab..."
-                               class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
+                               class="w-full min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619]">
                     </div>
 
                     <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex items-center justify-between gap-2">
@@ -439,16 +495,16 @@
 
                     @if ($waNumber !== '')
                         <a id="calc-wa-link" href="https://wa.me/{{ $waNumber }}" target="_blank"
-                           class="w-full min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                           class="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                             </svg>
                             <span>Kirim Spesifikasi ke WhatsApp</span>
                         </a>
                     @else
                         <a href="#wa-setup-notice" onclick="showWaNotice(event)"
-                           class="w-full min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                           class="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                             </svg>
                             <span>Kirim Spesifikasi ke WhatsApp</span>
@@ -456,14 +512,15 @@
                     @endif
                 </div>
 
-                <div class="bg-white border border-[#E3E1DA] rounded-2xl p-5 flex flex-col justify-between gap-4 text-xs sm:text-sm">
-                    <div class="space-y-4">
+                <!-- How to Order & Store Location -->
+                <div id="cara-order" class="scroll-mt-24 bg-white border border-[#E3E1DA] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 text-xs sm:text-sm">
+                    <div class="space-y-3">
                         <h2 class="text-sm font-bold text-[#141619] border-b border-[#EFECE5] pb-2.5">Cara Order &amp; Lokasi Pengambilan</h2>
 
-                        <ol class="space-y-2 text-xs text-[#4B5058] list-decimal list-inside">
-                            <li>Kirim file PDF / DOCX / gambar langsung ke WhatsApp toko.</li>
-                            <li>Balas pilihan kertas, warna, jumlah rangkap, atau jilid.</li>
-                            <li>Terima kode order &amp; estimasi biaya otomatis, lalu pantau progres di halaman ini.</li>
+                        <ol class="space-y-2 text-xs text-[#4B5058] list-decimal list-inside leading-relaxed">
+                            <li>Kirim file PDF / DOCX / gambar langsung ke WhatsApp — Asisten AI melayani santai tanpa harus hafal format khusus.</li>
+                            <li>Sebutkan pilihan kertas, warna, jumlah rangkap, finishing, atau pengantaran kampus lalu konfirmasi <strong>OKE / FIX</strong>.</li>
+                            <li>Terima kode order &amp; QRIS/rekening otomatis, lalu pantau progres antrean di halaman web ini.</li>
                         </ol>
                     </div>
 
@@ -500,24 +557,24 @@
         @endphp
         @if ($hasTransfers || $hasQris)
             <!-- Payment Methods Section -->
-            <section id="public-payment-box" class="bg-white border border-[#E3E1DA] rounded-2xl overflow-hidden">
-                <div class="px-5 py-4 border-b border-[#E3E1DA] bg-[#F8F7F3] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <section id="public-payment-box" class="scroll-mt-24 bg-white border border-[#E3E1DA] rounded-2xl overflow-hidden">
+                <div class="px-4 sm:px-5 py-4 border-b border-[#E3E1DA] bg-[#F8F7F3] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                     <h2 class="text-sm font-bold text-[#141619]">Metode Pembayaran</h2>
-                    <span class="text-[11px] text-[#575B64]">Transfer Bank / m-Banking, E-Wallet, dan QRIS resmi toko</span>
+                    <span class="text-[11px] text-[#575B64]">Transfer Bank / m-Banking, E-Wallet, QRIS, atau Cash saat ambil/antar</span>
                 </div>
 
-                <div class="p-5 grid grid-cols-1 {{ $hasTransfers && $hasQris ? 'lg:grid-cols-12' : '' }} gap-5 items-start">
+                <div class="p-4 sm:p-5 grid grid-cols-1 {{ $hasTransfers && $hasQris ? 'lg:grid-cols-12' : '' }} gap-5 items-start">
                     @if ($hasTransfers)
-                        <div class="{{ $hasQris ? 'lg:col-span-7' : '' }} space-y-3.5">
+                        <div class="{{ $hasQris ? 'lg:col-span-7' : '' }} space-y-3.5 min-w-0">
                             @if ($pmCount > 0)
                                 <div>
                                     <div class="text-[11px] font-bold uppercase tracking-wider text-[#717680] mb-2">Transfer Bank / E-Wallet</div>
                                     <div class="grid {{ $pmGridCols }} gap-3">
                                         @foreach ($paymentMethods as $pm)
-                                            <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex items-center justify-between gap-3">
-                                                <div class="min-w-0">
+                                            <div class="p-3.5 rounded-xl bg-[#F8F7F3] border border-[#E3E1DA] flex items-center justify-between gap-3 min-w-0">
+                                                <div class="min-w-0 flex-1">
                                                     <div class="flex items-center gap-1.5">
-                                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ $pm['type'] === 'EWALLET' ? 'bg-sky-100 text-sky-900' : 'bg-[#EFEDE6] text-[#141619]' }}">
+                                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 {{ $pm['type'] === 'EWALLET' ? 'bg-sky-100 text-sky-900' : 'bg-[#EFEDE6] text-[#141619]' }}">
                                                             {{ $pm['type'] === 'EWALLET' ? 'E-Wallet' : 'm-Banking' }}
                                                         </span>
                                                         <span class="font-bold text-xs text-[#141619] truncate">{{ $pm['provider'] }}</span>
@@ -548,15 +605,15 @@
                                             Salin
                                         </button>
                                     </div>
-                                    <span id="public-bank-info" class="font-medium text-[#141619] whitespace-pre-line block leading-relaxed">{{ $setting->bank_account_info }}</span>
+                                    <span id="public-bank-info" class="font-medium text-[#141619] whitespace-pre-line block leading-relaxed break-words">{{ $setting->bank_account_info }}</span>
                                 </div>
                             @endif
 
                             <div class="p-3.5 rounded-xl bg-white border border-[#E3E1DA] text-xs text-[#575B64] space-y-1.5">
                                 <div class="font-bold text-[#141619]">Konfirmasi Pembayaran</div>
                                 <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
-                                    <li>Transfer sesuai nominal total estimasi order atau scan kode QRIS di samping.</li>
-                                    <li>Kirim foto/screenshot bukti bayar ke chat WhatsApp bot untuk mempercepat antrean cetak.</li>
+                                    <li>Transfer sesuai nominal total estimasi order atau scan kode QRIS resmi toko.</li>
+                                    <li>Kirim foto/screenshot bukti bayar ke chat WhatsApp bot untuk mempercepat verifikasi, atau bayar tunai saat ambil/antar.</li>
                                 </ol>
                             </div>
                         </div>
@@ -582,6 +639,13 @@
             </section>
         @endif
     </main>
+
+    <footer class="border-t border-[#E3E1DA] bg-white/70 mt-8">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#717680]">
+            <span>&copy; {{ date('Y') }} <strong class="text-[#141619]">{{ $storeDisplayName }}</strong> &bull; {{ $setting->operationalHoursLabel() }}</span>
+            <span>Lacak antrean, simulasi tarif &amp; order cepat via WhatsApp</span>
+        </div>
+    </footer>
 
     <!-- QRIS Lightbox -->
     <div id="qris-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center" onclick="closeQrisModal()">
@@ -612,6 +676,7 @@
             const tariffUnitMap = @json($tariffUnitMap);
             const paperEl = document.getElementById('calc-paper');
             const colorEl = document.getElementById('calc-color');
+            const standaloneNoteEl = document.getElementById('calc-standalone-note');
             const pagesEl = document.getElementById('calc-pages');
             const copiesEl = document.getElementById('calc-copies');
             const bindingEl = document.getElementById('calc-binding');
@@ -640,6 +705,9 @@
                 if (colorEl) {
                     colorEl.disabled = isStandalonePackage;
                     colorEl.classList.toggle('opacity-50', isStandalonePackage);
+                }
+                if (standaloneNoteEl) {
+                    standaloneNoteEl.classList.toggle('hidden', !isStandalonePackage);
                 }
 
                 const printCode = `${color}_${paper}`;
@@ -703,7 +771,7 @@
                     deliveryEl.dispatchEvent(new Event('change'));
                 }
                 recalc();
-                totalEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                document.getElementById('kalkulator-harga')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             };
 
             [paperEl, colorEl, pagesEl, copiesEl, bindingEl, deliveryEl, spotEl].forEach((el) => {
@@ -724,7 +792,7 @@
                     const cat = btn.dataset.publicTariffFilter || 'ALL';
                     filterBtns.forEach((b) => {
                         const isMatch = b === btn;
-                        b.className = 'public-tariff-filter-btn px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap shrink-0 cursor-pointer transition '
+                        b.className = 'public-tariff-filter-btn px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition '
                             + (isMatch ? 'bg-[#141619] text-white' : 'bg-white text-[#575B64] border border-[#DBD8CE] hover:text-[#141619]');
                     });
 
@@ -736,7 +804,7 @@
                     });
 
                     if (tariffEmptyEl) tariffEmptyEl.classList.toggle('hidden', visible > 0 || tariffRows.length === 0);
-                    if (tariffCountEl) tariffCountEl.textContent = `${visible} layanan • gulir daftar`;
+                    if (tariffCountEl) tariffCountEl.textContent = `${visible} layanan`;
                     if (tariffScrollEl) tariffScrollEl.scrollTop = 0;
                 });
             });
