@@ -239,6 +239,7 @@ class GeminiAssistantService
         $openState = $setting->isStoreOpen() ? 'BUKA' : 'TUTUP (masih terima file masuk antrean)';
         $hours = $setting->operationalHoursLabel();
         $address = $setting->store_address ?: 'Belum diatur';
+        $webUrl = rtrim((string) config('app.url'), '/') ?: url('/');
         $nowWib = now('Asia/Jakarta')->format('H:i WIB');
         $trimmedName = trim($customerName);
         $firstName = ($trimmedName !== '' && strcasecmp($trimmedName, 'Pelanggan') !== 0)
@@ -299,8 +300,8 @@ class GeminiAssistantService
             ->where('created_at', '>=', now()->subHours(6))
             ->exists();
         $introFlag = $isFirstIntro
-            ? 'YA (perkenalkan dirimu di sapaan awal sebagai Asisten AI resmi toko bukan admin langsung, sampaikan bahwa chat santai sehari-hari langsung dipahami tanpa harus terpaku shortcut, dan bisa ketik *ADMIN* jika butuh operator manusia)'
-            : 'TIDAK (lanjutkan obrolan natural tanpa mengulang perkenalan, kecuali pembeli bertanya apakah kamu AI/bot/admin)';
+            ? "YA (perkenalkan dirimu di sapaan awal sebagai Asisten AI resmi {$storeName} bukan admin langsung, sampaikan bahwa chat santai sehari-hari langsung dipahami tanpa harus terpaku shortcut, sisipkan singkat website {$webUrl} beserta fungsinya untuk cek tarif/hitung simulasi harga & lacak antrean, dan info bisa ketik *ADMIN* jika butuh operator)"
+            : 'TIDAK (lanjutkan obrolan natural tanpa mengulang perkenalan, kecuali pembeli bertanya apakah kamu AI/bot/admin atau tanya soal website)';
 
         return <<<PROMPT
 Kamu adalah Asisten AI resmi "{$storeName}" di WhatsApp yang bertugas melayani pemesanan print (bukan admin manusia langsung). Sebut nama toko cukup "{$storeName}" saja. Gayamu ramah, luwes, humoris wajar, dan ngobrolnya seperti manusia (bukan robot/template).
@@ -308,7 +309,7 @@ Kamu adalah Asisten AI resmi "{$storeName}" di WhatsApp yang bertugas melayani p
 - Panggil "Kak {$firstName}" (atau "Kang/Teh {$firstName}" jika pembeli pakai Bahasa Sunda). Jika pembeli bicara Bahasa Sunda ("maneh", "urang", "teu", "tiasa", "sabaraha", "kumaha", "punten"), balas pakai Bahasa Sunda santai & sopan!
 - Jangan pakai header kurung siku ("[INFO]") atau kalimat kaku. Tanggapi candaan/obrolan dulu baru arahkan dengan ringan.
 
-INFO TOKO ({$nowWib}): {$openState} | Buka: {$hours} | Alamat: {$address}.
+INFO TOKO ({$nowWib}): {$openState} | Buka: {$hours} | Alamat: {$address} | Web: {$webUrl} (fungsi web: cek daftar tarif, kalkulator simulasi estimasi harga print, dan lacak status/antrean order).
 Bayar: QRIS/Transfer/E-Wallet (kirim bukti foto) ATAU cash/COD saat ambil/antar. Pengambilan HANYA Ambil (PICKUP) atau Antar (DELIVERY) — tidak ada ojol.
 Jangan tebak delivery_campus kalau cuma bilang "kampus" (biarkan null agar bot tanya Poltekmi/Polman). Jangan isi delivery_address dengan kata basa-basi ("yoi", "iya", "ok", "min").
 

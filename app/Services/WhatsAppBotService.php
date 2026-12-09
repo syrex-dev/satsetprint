@@ -1236,6 +1236,8 @@ class WhatsAppBotService
             ? "*[RINGKASAN ORDER DIPERBARUI • #{$order->order_code}]*"
             : "*[RINGKASAN ORDER • #{$order->order_code}]*";
 
+        $webUrl = $this->publicWebUrl();
+
         return $this->reply(
             $phone,
             $order->id,
@@ -1248,6 +1250,7 @@ class WhatsAppBotService
             ."*Ada yang keliru atau mau diubah?*\n"
             ."Balas langsung perubahannya (misal: _tambah jilid_, _ganti F4_, _jadi 2 rangkap_, _ambil di toko_), atau ketik *UBAH* / *BATAL*.\n\n"
             ."Order masuk ke antrean *{$storeName}*.\n"
+            ."🌐 Lacak antrean di Web: {$webUrl}/?code={$order->order_code}\n"
             .'_Ketik *CEK* untuk pantau status, atau *0* / *MENU*._',
             $extra
         );
@@ -1602,6 +1605,7 @@ class WhatsAppBotService
         }
 
         $mapsUrl = $setting->mapsLink();
+        $trackUrl = $this->publicWebUrl().'/?code='.$order->order_code;
 
         return "*[STATUS ORDER • #{$order->order_code}]*\n\n"
             ."Status: *{$order->status->label()}*"
@@ -1610,7 +1614,8 @@ class WhatsAppBotService
             ."Total: *{$price}* ({$order->payment_status->label()})"
             .($order->status === OrderStatus::READY && $setting->store_address ? "\n\nLokasi ambil: {$setting->store_address}" : '')
             .($order->status === OrderStatus::READY && $order->pickup_method !== 'DELIVERY' && $mapsUrl ? "\nMaps: {$mapsUrl}" : '')
-            ."\n\n_Ketik *CHAT ADMIN* jika ada perubahan, atau *0* / *MENU* untuk kembali._";
+            ."\n\n🌐 Pantau antrean di Web: {$trackUrl}"
+            ."\n_Ketik *CHAT ADMIN* jika ada perubahan, atau *0* / *MENU* untuk kembali._";
     }
 
     protected function getTariffListText(string $storeName, Setting $setting): string
@@ -1645,8 +1650,10 @@ class WhatsAppBotService
         }
 
         $hours = $setting->operationalHoursLabel();
+        $webUrl = $this->publicWebUrl();
         $lines[] = '';
         $lines[] = "Jam buka: {$hours}";
+        $lines[] = "🌐 *Hitung simulasi estimasi & lacak antrean di Web:* {$webUrl}";
         $lines[] = 'Langsung kirim file di chat ini untuk hitung estimasi otomatis.';
         $lines[] = "\n_Ketik *0* atau *MENU* untuk kembali._";
 
@@ -1656,6 +1663,7 @@ class WhatsAppBotService
     protected function getMainMenuText(string $name, string $storeName, Setting $setting): string
     {
         $hours = $setting->operationalHoursLabel();
+        $webUrl = $this->publicWebUrl();
 
         return "Halo *{$name}*! Selamat datang di *{$storeName}* ({$hours}).\n\n"
             ."Perkenalkan, saya *Asisten AI {$storeName}* 🤖 yang bertugas membantu melayani pemesanan print Anda (bukan admin manusia langsung).\n"
@@ -1666,7 +1674,14 @@ class WhatsAppBotService
             ."*[3] Cek Status Antrean*\n"
             ."*[4] Pembayaran & Konfirmasi Transfer*\n"
             ."*[5] Chat dengan Admin (Operator Manusia)*\n\n"
+            ."🌐 *Web {$storeName}:* {$webUrl}\n"
+            ."_Fungsi web: cek tarif, hitung simulasi estimasi harga cetak, & lacak antrean order._\n\n"
             .'_Balas angka *1–5*, ketik *HARGA*, *CEK*, *BAYAR*, atau *ADMIN* kapan saja untuk bicara dengan operator._';
+    }
+
+    protected function publicWebUrl(): string
+    {
+        return rtrim((string) config('app.url'), '/') ?: url('/');
     }
 
     protected function getFallbackText(string $name, string $storeName, ?WaChatSession $session = null, string $incomingText = ''): string
@@ -1733,10 +1748,13 @@ class WhatsAppBotService
                 .'• Ketik *CEK* untuk status, *BATAL* untuk batal, atau *ADMIN*.';
         }
 
+        $webUrl = $this->publicWebUrl();
+
         return "Halo Kak {$firstName}! Saya *Asisten AI {$storeName}* 🤖 yang bertugas melayani pesanan print Anda (bukan admin manusia langsung).\n\n"
             ."Gak perlu terpaku shortcut — ngobrol santai pakai bahasa sehari-hari juga langsung saya pahami kok.\n\n"
-            ."Langsung kirim *file PDF / DOCX / foto* di chat ini untuk order print, tanya apa saja bebas, atau ketik *ADMIN* kapan saja kalau butuh operator manusia.\n"
-            .'_Menu cepat: *MENU*, *HARGA*, *CEK*, *BAYAR*, atau *ADMIN*._';
+            ."Langsung kirim *file PDF / DOCX / foto* di chat ini untuk order print, tanya apa saja bebas, atau kunjungi web kami:\n"
+            ."🌐 {$webUrl} _(cek tarif, hitung simulasi biaya & lacak antrean)_\n\n"
+            .'_Menu cepat: *MENU*, *HARGA*, *CEK*, *BAYAR*, atau *ADMIN* untuk operator._';
     }
 
     protected function startHumanHandoffFlow(WaChatSession $session, string $phone, string $name, string $text, string $storeName): array
