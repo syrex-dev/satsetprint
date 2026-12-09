@@ -80,47 +80,36 @@
                 </span>
             </div>
         </div>
-
-        <!-- Mobile Quick-Jump Strip (wraps cleanly, zero horizontal clipping) -->
-        <div class="md:hidden border-t border-[#EFECE5] bg-[#FAF9F5] px-4 py-2">
-            <div class="max-w-5xl mx-auto grid grid-cols-4 gap-1.5 text-[11px] font-semibold text-center">
-                <a href="#lacak-order" class="py-1.5 px-1 rounded-lg bg-white border border-[#E3E1DA] text-[#141619] truncate">Lacak</a>
-                <a href="#daftar-tarif" class="py-1.5 px-1 rounded-lg bg-white border border-[#E3E1DA] text-[#141619] truncate">Tarif</a>
-                <a href="#kalkulator-harga" class="py-1.5 px-1 rounded-lg bg-white border border-[#E3E1DA] text-[#141619] truncate">Kalkulator</a>
-                @if (! empty($setting->paymentMethodsList()) || ! empty($setting->bank_account_info) || ! empty($setting->qris_image_path))
-                    <a href="#public-payment-box" class="py-1.5 px-1 rounded-lg bg-white border border-[#E3E1DA] text-[#141619] truncate">Bayar</a>
-                @else
-                    <a href="#cara-order" class="py-1.5 px-1 rounded-lg bg-white border border-[#E3E1DA] text-[#141619] truncate">Cara Order</a>
-                @endif
-            </div>
-        </div>
     </header>
 
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-8 space-y-6 sm:space-y-8">
         <!-- Hero & Order Tracker -->
-        <section id="lacak-order" class="scroll-mt-24 bg-white border border-[#E3E1DA] rounded-2xl p-4 sm:p-7 space-y-4 sm:space-y-6">
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
-                <div class="space-y-3 sm:space-y-4 flex-1 min-w-0">
+        <section id="lacak-order" class="scroll-mt-20 relative overflow-hidden bg-gradient-to-br from-white via-white to-[#FAF8F2] border border-[#E3E1DA] shadow-[0_6px_28px_rgba(20,22,25,0.04)] rounded-2xl p-4 sm:p-7 space-y-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-7">
+                <div class="space-y-3.5 sm:space-y-4 flex-1 min-w-0">
                     <div class="flex items-start justify-between gap-3">
-                        <div class="space-y-2 min-w-0 flex-1">
+                        <div class="space-y-2.5 min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F8F7F3] border border-[#E3E1DA] text-[11px] font-semibold text-[#4B5058]">
-                                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                    <span>Antrean: <strong class="font-mono text-[#141619]">{{ $activeQueueCount }}</strong> order</span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F8F7F3] border border-[#E3E1DA] text-[11px] font-semibold text-[#141619]">
+                                    <span class="relative flex h-2 w-2">
+                                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                                    </span>
+                                    <span>Antrean: <strong class="font-mono">{{ $activeQueueCount }}</strong> order</span>
                                 </span>
-                                <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-[11px] font-semibold text-sky-900">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-[11px] font-semibold text-sky-900">
                                     Antar Kampus: Poltekmi &amp; Polman Majalengka
                                 </span>
                             </div>
 
-                            <h1 class="text-xl sm:text-3xl font-bold tracking-tight text-[#141619] leading-snug">
+                            <h1 class="text-2xl sm:text-3xl lg:text-[34px] font-extrabold tracking-tight text-[#141619] leading-[1.18]">
                                 {{ $setting->store_tagline ?: 'Cetak Dokumen Cepat & Rapi via WhatsApp' }}
                             </h1>
                         </div>
 
-                        <!-- Compact Mobile Mascot inside header row so CTA & Tracker stay above fold -->
+                        <!-- Compact Mobile Mascot inside gradient halo -->
                         <div class="md:hidden shrink-0">
-                            <div class="w-16 h-16 rounded-2xl bg-[#F8F7F3] border border-[#E3E1DA] flex items-center justify-center p-1">
+                            <div class="w-20 h-20 rounded-full bg-gradient-to-b from-[#F8F7F3] to-[#ECE7D9] border border-[#E3E1DA] flex items-center justify-center p-1.5 shadow-sm">
                                 <img src="{{ asset('images/mascot.png') }}" alt="Maskot {{ $storeDisplayName }}" class="w-full h-full object-contain select-none">
                             </div>
                         </div>
@@ -130,7 +119,22 @@
                         Kirim file PDF, Word, atau foto ke WhatsApp untuk order otomatis dengan Asisten AI, hitung perkiraan biaya di kalkulator, atau masukkan kode order untuk lacak antrean.
                     </p>
 
-                    <div class="flex flex-col sm:flex-row gap-2.5">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-[#4B5058]">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            Asisten AI WA 24 Jam
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+                            Hitung Biaya Instan
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            Lacak Progres Real-Time
+                        </span>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-2.5 pt-0.5">
                         @if ($waNumber !== '')
                             <a href="https://wa.me/{{ $waNumber }}?text={{ urlencode('Halo, saya mau order print dokumen.') }}" target="_blank"
                                class="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
@@ -150,19 +154,22 @@
                         @endif
 
                         <a href="#kalkulator-harga"
-                           class="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#F8F7F3] hover:bg-[#EFEDE6] border border-[#DBD8CE] text-[#141619] text-sm font-semibold transition">
+                           class="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8F7F3] border border-[#DBD8CE] text-[#141619] text-sm font-semibold transition">
                             <span>Simulasi Hitung Harga</span>
                         </a>
                     </div>
                 </div>
 
-                <!-- Desktop Mascot -->
-                <div class="hidden md:flex shrink-0 justify-end">
+                <!-- Desktop Mascot Showcase -->
+                <div class="hidden md:flex flex-col items-center shrink-0">
                     <div class="relative flex items-center justify-center">
-                        <div class="w-44 h-44 rounded-full bg-[#F8F7F3] border border-[#E3E1DA] absolute pointer-events-none"></div>
+                        <div class="w-48 h-48 rounded-full bg-gradient-to-b from-[#F8F7F3] to-[#ECE7D9] border border-[#E3E1DA] shadow-inner absolute pointer-events-none"></div>
                         <img src="{{ asset('images/mascot.png') }}" alt="Maskot {{ $storeDisplayName }}"
-                             class="relative w-44 lg:w-48 h-auto object-contain select-none drop-shadow-[0_10px_18px_rgba(20,22,25,0.12)]">
+                             class="relative w-48 lg:w-52 h-auto object-contain select-none drop-shadow-[0_12px_20px_rgba(20,22,25,0.14)]">
                     </div>
+                    <span class="-mt-2 relative z-10 px-3 py-1 rounded-full bg-white border border-[#E3E1DA] shadow-sm text-[11px] font-semibold text-[#141619]">
+                        Asisten AI &bull; Sat Set
+                    </span>
                 </div>
             </div>
 
@@ -189,20 +196,26 @@
                 </div>
             @endif
 
-            <!-- Tracker Form -->
-            <form method="GET" action="{{ route('public.home') }}" class="pt-1 flex flex-col sm:flex-row gap-2.5">
-                <div class="relative flex-1 min-w-0">
-                    <svg class="w-4 h-4 text-[#8B909B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="11" cy="11" r="8"/>
-                        <path d="m21 21-4.3-4.3"/>
-                    </svg>
-                    <input type="text" name="code" value="{{ $searchCode }}" placeholder="Kode order (cth: SSP-261209-001)"
-                           class="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl bg-[#F8F7F3] border border-[#DBD8CE] font-mono text-xs sm:text-sm text-[#141619] placeholder:font-sans placeholder:text-[#8B909B] focus:bg-white focus:outline-none focus:border-[#141619] transition">
+            <!-- Integrated Tracker Form -->
+            <div class="p-3 sm:p-4 rounded-2xl bg-[#F8F7F3] border border-[#E3E1DA] space-y-2">
+                <div class="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#575B64]">
+                    <span>Lacak Status &amp; Antrean Order</span>
+                    <span class="hidden sm:inline font-mono text-[#717680]">Masukkan kode dari balasan WA</span>
                 </div>
-                <button type="submit" class="min-h-[44px] px-5 py-2 rounded-xl bg-[#141619] hover:bg-[#272A30] text-white text-sm font-semibold cursor-pointer transition shrink-0">
-                    Lacak Order
-                </button>
-            </form>
+                <form method="GET" action="{{ route('public.home') }}" class="flex flex-col sm:flex-row gap-2">
+                    <div class="relative flex-1 min-w-0">
+                        <svg class="w-4 h-4 text-[#8B909B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"/>
+                            <path d="m21 21-4.3-4.3"/>
+                        </svg>
+                        <input type="text" name="code" value="{{ $searchCode }}" placeholder="Kode order (cth: SSP-261209-001)"
+                               class="w-full min-h-[42px] pl-10 pr-4 py-2 rounded-xl bg-white border border-[#DBD8CE] font-mono text-xs sm:text-sm text-[#141619] placeholder:font-sans placeholder:text-[#8B909B] focus:outline-none focus:border-[#141619] transition">
+                    </div>
+                    <button type="submit" class="min-h-[42px] px-5 py-2 rounded-xl bg-[#141619] hover:bg-[#272A30] text-white text-sm font-semibold cursor-pointer transition shrink-0">
+                        Lacak Order
+                    </button>
+                </form>
+            </div>
 
             @if ($notFound)
                 <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm">
@@ -640,12 +653,66 @@
         @endif
     </main>
 
-    <footer class="border-t border-[#E3E1DA] bg-white/70 mt-8">
+    <footer class="border-t border-[#E3E1DA] bg-white/70 mt-8 pb-20 md:pb-0">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#717680]">
             <span>&copy; {{ date('Y') }} <strong class="text-[#141619]">{{ $storeDisplayName }}</strong> &bull; {{ $setting->operationalHoursLabel() }}</span>
             <span>Lacak antrean, simulasi tarif &amp; order cepat via WhatsApp</span>
         </div>
     </footer>
+
+    <!-- Fixed Mobile Bottom Navigation Bar -->
+    <nav aria-label="Navigasi cepat mobile"
+         class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E3E1DA] shadow-[0_-4px_20px_rgba(20,22,25,0.06)]">
+        <div class="max-w-5xl mx-auto grid grid-cols-4 px-2 py-1.5 text-[10px] font-semibold">
+            <a href="#lacak-order" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[#4B5058] hover:text-[#141619] active:bg-[#F5F4EF]">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"/>
+                    <path d="m21 21-4.3-4.3"/>
+                </svg>
+                <span>Lacak</span>
+            </a>
+            <a href="#daftar-tarif" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[#4B5058] hover:text-[#141619] active:bg-[#F5F4EF]">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 6h13"/>
+                    <path d="M8 12h13"/>
+                    <path d="M8 18h13"/>
+                    <path d="M3 6h.01"/>
+                    <path d="M3 12h.01"/>
+                    <path d="M3 18h.01"/>
+                </svg>
+                <span>Tarif</span>
+            </a>
+            <a href="#kalkulator-harga" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[#4B5058] hover:text-[#141619] active:bg-[#F5F4EF]">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="2" width="16" height="20" rx="2"/>
+                    <line x1="8" y1="6" x2="16" y2="6"/>
+                    <line x1="8" y1="12" x2="10" y2="12"/>
+                    <line x1="14" y1="12" x2="16" y2="12"/>
+                    <line x1="8" y1="16" x2="10" y2="16"/>
+                    <line x1="14" y1="16" x2="16" y2="16"/>
+                </svg>
+                <span>Kalkulator</span>
+            </a>
+            @if ($hasTransfers || $hasQris)
+                <a href="#public-payment-box" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[#4B5058] hover:text-[#141619] active:bg-[#F5F4EF]">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="2" y="5" width="20" height="14" rx="2"/>
+                        <line x1="2" y1="10" x2="22" y2="10"/>
+                    </svg>
+                    <span>Bayar</span>
+                </a>
+            @else
+                <a href="#cara-order" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[#4B5058] hover:text-[#141619] active:bg-[#F5F4EF]">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M12 16v-4"/>
+                        <path d="M12 8h.01"/>
+                    </svg>
+                    <span>Cara Order</span>
+                </a>
+            @endif
+        </div>
+    </nav>
 
     <!-- QRIS Lightbox -->
     <div id="qris-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center" onclick="closeQrisModal()">
