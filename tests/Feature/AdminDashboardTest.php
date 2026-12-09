@@ -904,4 +904,85 @@ class AdminDashboardTest extends TestCase
         $this->assertSame(PaymentStatus::PAID, $order->fresh()->payment_status);
         Http::assertSent(fn ($req) => str_contains($req->url(), '/send') && str_contains((string) $req['message'], 'LUNAS'));
     }
+
+    public function test_new_tariffs_auto_link_with_options_calculator_and_wa_price_list_without_duplicate_headers(): void
+    {
+        $admin = User::factory()->create();
+
+        // Add standalone PRINT service & new FINISHING service at higher sort_order (after DELIVERY)
+        $this->actingAs($admin)->post('/admin/tariffs', [
+            'code' => 'PP_2X3',
+            'name' => 'Pass Photo Ukuran 2x3 (Isi 5)',
+            'category' => 'PRINT',
+            'paper_size' => 'ANY',
+            'color_mode' => 'ANY',
+            'unit_label' => 'lembar',
+            'price' => 5000,
+            'cost_price' => 1500,
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post('/admin/tariffs', [
+            'code' => 'SCAN',
+            'name' => 'Scan Dokumen A4',
+            'category' => 'FINISHING',
+            'paper_size' => 'ANY',
+            'color_mode' => 'ANY',
+            'unit_label' => 'lembar',
+            'price' => 1000,
+            'cost_price' => 200,
+        ])->assertRedirect();
+
+        // PrintOption entries automatically linked
+        $this->assertDatabaseHas('print_options', [
+            'group' => 'PAPER',
+            'code' => 'PP_2X3',
+            'is_active' => true,
+        ]);
+        $this->assertDatabaseHas('print_options', [
+            'group' => 'BINDING',
+            'code' => 'SCAN',
+            'is_active' => true,
+        ]);
+
+        // Public website & admin order creation see new options automatically
+        $this->get('/')
+            ->assertStatus(200)
+            ->assertSee('Pass Photo Ukuran 2x3 (Isi 5)')
+            ->assertSee('Scan Dokumen A4');
+        $this->actingAs($admin)->get('/admin/orders/create')
+            ->assertStatus(200)
+            ->assertSee('Pass Photo Ukuran 2x3 (Isi 5)')
+            ->assertSee('Scan Dokumen A4');
+
+        // Creating order with auto-linked PP_2X3 calculates exact Rp 5.000/lembar (2x = Rp 10.000)
+        $this->actingAs($admin)->post('/admin/orders', [
+            'customer_name' => 'Pembeli Pas Foto',
+            'paper_size' => 'PP_2X3',
+            'color_mode' => 'COLOR',
+            'copies' => 2,
+            'binding_type' => 'NONE',
+            'pickup_method' => 'PICKUP',
+            'status' => 'QUEUED',
+            'payment_status' => 'UNPAID',
+            'manual_pages' => 1,
+        ])->assertRedirect();
+
+        $photoOrder = PrintOrder::where('customer_name', 'Pembeli Pas Foto')->firstOrFail();
+        $this->assertSame(10000, $photoOrder->estimated_price);
+        $this->assertSame(3000, $photoOrder->cost_total);
+
+        // WA "harga" command groups categories cleanly without duplicate headers
+        $waPrices = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628123450001',
+            'name' => 'Tami',
+            'message' => 'harga',
+        ])->assertStatus(200);
+
+        $reply = (string) $waPrices->json('reply');
+        $this->assertSame(1, substr_count($reply, '*Cetak & Foto*'));
+        $this->assertSame(1, substr_count($reply, '*Finishing & Jilid*'));
+        $this->assertSame(1, substr_count($reply, '*Antar Kampus*'));
+        $this->assertStringContainsString('Pass Photo Ukuran 2x3 (Isi 5)', $reply);
+        $this->assertStringContainsString('Scan Dokumen A4', $reply);
+    }
 }

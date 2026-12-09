@@ -246,8 +246,8 @@
         const costOverride = finalCostEl && finalCostEl.value !== '' ? Math.max(0, parseInt(finalCostEl.value, 10)) : null;
 
         const printCode = `${color}_${paper}`;
-        const perPage = printPriceMatrix[printCode] ?? tariffMap[printCode] ?? (color === 'COLOR' ? 1500 : 500);
-        const perPageCost = printCostMatrix[printCode] ?? costMap[printCode] ?? 0;
+        const perPage = tariffMap[paper] ?? tariffMap[color] ?? printPriceMatrix[printCode] ?? tariffMap[printCode] ?? (color === 'COLOR' ? 1500 : 500);
+        const perPageCost = costMap[paper] ?? costMap[color] ?? printCostMatrix[printCode] ?? costMap[printCode] ?? 0;
         let calc = pages * copies * perPage;
         let costCalc = pages * copies * perPageCost;
         if (binding && binding !== 'NONE') {

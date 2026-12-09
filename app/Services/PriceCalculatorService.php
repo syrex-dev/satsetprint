@@ -26,14 +26,29 @@ class PriceCalculatorService
 
         $printTariff = PrintTariff::where('category', 'PRINT')
             ->where('is_active', true)
-            ->where('paper_size', $paperSize)
-            ->where('color_mode', $colorMode)
+            ->whereIn('code', array_values(array_unique([$paperSize, $colorMode])))
             ->first();
 
         if (! $printTariff) {
             $printTariff = PrintTariff::where('category', 'PRINT')
                 ->where('is_active', true)
+                ->where('paper_size', $paperSize)
+                ->where('color_mode', $colorMode)
+                ->first();
+        }
+
+        if (! $printTariff) {
+            $printTariff = PrintTariff::where('category', 'PRINT')
+                ->where('is_active', true)
                 ->where('code', "{$colorMode}_{$paperSize}")
+                ->first();
+        }
+
+        if (! $printTariff) {
+            $printTariff = PrintTariff::where('category', 'PRINT')
+                ->where('is_active', true)
+                ->where('paper_size', $paperSize)
+                ->where('color_mode', 'ANY')
                 ->first();
         }
 

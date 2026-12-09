@@ -39,6 +39,7 @@ class AdminTariffController extends Controller
             'unit_label' => $validated['unit_label'],
             'is_active' => $request->boolean('is_active'),
         ]);
+        $tariff->syncLinkedOption();
 
         return back()->with('success', "Tarif \"{$tariff->name}\" berhasil diperbarui.");
     }
@@ -81,6 +82,7 @@ class AdminTariffController extends Controller
 
                 if ($tariff->isDirty()) {
                     $tariff->save();
+                    $tariff->syncLinkedOption();
                     $updatedCount++;
                 }
             }
@@ -134,7 +136,7 @@ class AdminTariffController extends Controller
             'cost_price' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        PrintTariff::create([
+        $tariff = PrintTariff::create([
             'code' => strtoupper(trim($validated['code'])),
             'name' => $validated['name'],
             'category' => $validated['category'],
@@ -146,13 +148,15 @@ class AdminTariffController extends Controller
             'is_active' => true,
             'sort_order' => ((int) PrintTariff::max('sort_order')) + 1,
         ]);
+        $tariff->syncLinkedOption();
 
-        return back()->with('success', 'Tarif baru berhasil ditambahkan.');
+        return back()->with('success', 'Tarif baru berhasil ditambahkan dan otomatis ditautkan ke pilihan order & kalkulator.');
     }
 
     public function destroy(PrintTariff $tariff): RedirectResponse
     {
         $name = $tariff->name;
+        $tariff->removeOrDeactivateLinkedOption();
         $tariff->delete();
 
         return back()->with('success', "Tarif \"{$name}\" berhasil dihapus.");

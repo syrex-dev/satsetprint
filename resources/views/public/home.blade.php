@@ -323,11 +323,15 @@
                 <div class="relative flex-1 min-h-[380px] max-h-[460px] lg:max-h-none">
                     <div id="public-tariff-scroll" class="h-full lg:absolute lg:inset-0 overflow-y-auto divide-y divide-[#EFECE5] satset-scroll">
                         @forelse ($tariffs as $tariff)
-                            <div data-tariff-category="{{ $tariff->category }}" class="public-tariff-row px-5 py-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm hover:bg-[#FAF9F5] transition">
+                            <button type="button"
+                                    onclick="selectPublicTariffInCalculator(@js($tariff->category), @js($tariff->code), @js($tariff->paper_size), @js($tariff->color_mode))"
+                                    data-tariff-category="{{ $tariff->category }}"
+                                    class="public-tariff-row w-full text-left px-5 py-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm hover:bg-[#FAF9F5] transition cursor-pointer">
                                 <div>
                                     <div class="font-semibold text-[#141619]">{{ $tariff->name }}</div>
                                     <div class="text-[11px] text-[#717680]">
-                                        {{ $tariff->category === 'FINISHING' ? 'Finishing / Jilid' : ($tariff->category === 'DELIVERY' ? 'Pengantaran Kampus Majalengka' : 'Layanan Cetak') }}
+                                        {{ $tariff->category === 'FINISHING' ? 'Finishing / Jilid' : ($tariff->category === 'DELIVERY' ? 'Pengantaran Kampus' : 'Layanan Cetak') }}
+                                        &bull; <span class="text-[#0F62FE] font-medium">Hitung di kalkulator</span>
                                     </div>
                                 </div>
                                 <div class="text-right font-mono shrink-0">
@@ -338,7 +342,7 @@
                                         <span class="text-xs text-[#717680]">/ {{ $tariff->unit_label }}</span>
                                     @endif
                                 </div>
-                            </div>
+                            </button>
                         @empty
                             <div class="p-6 text-center text-xs text-[#717680]">Belum ada tarif aktif.</div>
                         @endforelse
@@ -592,13 +596,19 @@
 
     @php
         $tariffMap = $tariffs->mapWithKeys(fn ($t) => [$t->code => (int) $t->price]);
-        $printMatrix = $tariffs->where('category', 'PRINT')->mapWithKeys(fn ($t) => ["{$t->color_mode}_{$t->paper_size}" => (int) $t->price]);
+        $printMatrix = $tariffs->where('category', 'PRINT')
+            ->filter(fn ($t) => $t->paper_size !== 'ANY' || $t->color_mode !== 'ANY')
+            ->mapWithKeys(fn ($t) => ["{$t->color_mode}_{$t->paper_size}" => (int) $t->price]);
+        $standalonePrintCodes = $tariffs->where('category', 'PRINT')
+            ->filter(fn ($t) => $t->paper_size === 'ANY' && $t->color_mode === 'ANY')
+            ->pluck('name', 'code');
         $tariffUnitMap = $tariffs->mapWithKeys(fn ($t) => [$t->code => strtolower((string) $t->unit_label)]);
     @endphp
     <script>
         (() => {
             const tariffMap = @json($tariffMap);
             const printMatrix = @json($printMatrix);
+            const standalonePrintCodes = @json($standalonePrintCodes);
             const tariffUnitMap = @json($tariffUnitMap);
             const paperEl = document.getElementById('calc-paper');
             const colorEl = document.getElementById('calc-color');
@@ -626,8 +636,16 @@
                     spotWrapEl.classList.toggle('hidden', delivery === 'PICKUP');
                 }
 
+                const isStandalonePackage = Boolean(standalonePrintCodes[paper]);
+                if (colorEl) {
+                    colorEl.disabled = isStandalonePackage;
+                    colorEl.classList.toggle('opacity-50', isStandalonePackage);
+                }
+
                 const printCode = `${color}_${paper}`;
-                const perPage = printMatrix[printCode] ?? tariffMap[printCode] ?? (color === 'COLOR' ? 1500 : 500);
+                const perPage = isStandalonePackage
+                    ? (tariffMap[paper] ?? 5000)
+                    : (tariffMap[paper] ?? tariffMap[color] ?? printMatrix[printCode] ?? tariffMap[printCode] ?? (color === 'COLOR' ? 1500 : 500));
                 let total = pages * copies * perPage;
 
                 if (binding && binding !== 'NONE') {
@@ -657,11 +675,36 @@
                     const deliveryKeyword = delivery === 'PICKUP'
                         ? ''
                         : ` ANTAR ${delivery}` + (spot ? ` - ${spot}` : '');
-                    const spec = `${color === 'COLOR' ? 'WARNA' : 'BW'} ${paper} ${copies}${bindKeyword}${deliveryKeyword}`;
+                    const spec = isStandalonePackage
+                        ? `${standalonePrintCodes[paper]} ${copies}x${bindKeyword}${deliveryKeyword}`
+                        : `${color === 'COLOR' ? 'WARNA' : 'BW'} ${paper} ${copies}${bindKeyword}${deliveryKeyword}`;
                     const msg = `Halo, saya mau order print ${pages} halaman (${spec}). Estimasi di web: Rp ${total.toLocaleString('id-ID')}.`;
                     waLinkEl.href = `${waBase}?text=${encodeURIComponent(msg)}`;
                 }
             }
+
+            window.selectPublicTariffInCalculator = function (category, code, paperSize, colorMode) {
+                if (category === 'PRINT') {
+                    if (standalonePrintCodes[code] && paperEl) {
+                        paperEl.value = code;
+                    } else {
+                        if (paperEl && paperSize && paperSize !== 'ANY') paperEl.value = paperSize;
+                        if (colorEl && colorMode && colorMode !== 'ANY') colorEl.value = colorMode;
+                    }
+                    paperEl?.dispatchEvent(new Event('change'));
+                    colorEl?.dispatchEvent(new Event('change'));
+                } else if (category === 'FINISHING' && bindingEl) {
+                    const cleanCode = code.startsWith('BIND_') ? code.slice(5) : code;
+                    bindingEl.value = cleanCode;
+                    bindingEl.dispatchEvent(new Event('change'));
+                } else if (category === 'DELIVERY' && deliveryEl) {
+                    const cleanCode = code.startsWith('DELIVERY_') ? code.slice(9) : code;
+                    deliveryEl.value = cleanCode;
+                    deliveryEl.dispatchEvent(new Event('change'));
+                }
+                recalc();
+                totalEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            };
 
             [paperEl, colorEl, pagesEl, copiesEl, bindingEl, deliveryEl, spotEl].forEach((el) => {
                 el?.addEventListener('input', recalc);

@@ -869,15 +869,21 @@ class WhatsAppBotService
 
     protected function matchDynamicOption(string $group, string $lowerText, string $default): string
     {
-        $options = PrintOption::activeFor($group);
-        foreach ($options as $option) {
+        $candidates = [];
+        foreach (PrintOption::activeFor($group) as $option) {
             if ($group === PrintOption::GROUP_BINDING && $option->code === 'NONE') {
                 continue;
             }
             foreach ($option->keywordList() as $kw) {
-                if (preg_match('/\b'.preg_quote($kw, '/').'\b/i', $lowerText)) {
-                    return $option->code;
-                }
+                $candidates[] = ['kw' => $kw, 'code' => $option->code];
+            }
+        }
+
+        usort($candidates, fn (array $a, array $b) => mb_strlen($b['kw']) <=> mb_strlen($a['kw']));
+
+        foreach ($candidates as $candidate) {
+            if (preg_match('/\b'.preg_quote($candidate['kw'], '/').'\b/i', $lowerText)) {
+                return $candidate['code'];
             }
         }
 
@@ -1632,21 +1638,24 @@ class WhatsAppBotService
         ];
 
         $lines = ["*[DAFTAR HARGA {$storeName}]*"];
-        $prevCategory = null;
+        $grouped = $tariffs->groupBy('category');
 
-        foreach ($tariffs as $tariff) {
-            if ($tariff->category !== $prevCategory) {
-                $lines[] = '';
-                if (isset($categoryLabels[$tariff->category])) {
-                    $lines[] = $categoryLabels[$tariff->category];
-                }
-                $prevCategory = $tariff->category;
+        foreach ($grouped as $category => $items) {
+            if ($items->isEmpty()) {
+                continue;
             }
 
-            $price = ($tariff->price === 0 && $tariff->category === 'DELIVERY')
-                ? 'GRATIS'
-                : 'Rp '.number_format($tariff->price, 0, ',', '.').'/'.$tariff->unit_label;
-            $lines[] = "• {$tariff->name}: *{$price}*";
+            $lines[] = '';
+            if (isset($categoryLabels[$category])) {
+                $lines[] = $categoryLabels[$category];
+            }
+
+            foreach ($items as $tariff) {
+                $price = ($tariff->price === 0 && $tariff->category === 'DELIVERY')
+                    ? 'GRATIS'
+                    : 'Rp '.number_format($tariff->price, 0, ',', '.').'/'.$tariff->unit_label;
+                $lines[] = "• {$tariff->name}: *{$price}*";
+            }
         }
 
         $hours = $setting->operationalHoursLabel();
