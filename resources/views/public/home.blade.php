@@ -85,11 +85,11 @@
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-8 space-y-6 sm:space-y-8">
         <!-- Hero & Order Tracker -->
         <section id="lacak-order" class="scroll-mt-20 relative overflow-hidden bg-gradient-to-br from-white via-white to-[#FAF8F2] border border-[#E3E1DA] shadow-[0_6px_28px_rgba(20,22,25,0.04)] rounded-2xl p-4 sm:p-7 space-y-5">
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-7">
-                <div class="space-y-3.5 sm:space-y-4 flex-1 min-w-0">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="space-y-2.5 min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 sm:gap-8">
+                <div class="space-y-4 sm:space-y-5 flex-1 min-w-0">
+                    <div class="flex items-start justify-between gap-3.5">
+                        <div class="space-y-3 min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F8F7F3] border border-[#E3E1DA] text-[11px] font-semibold text-[#141619]">
                                     <span class="relative flex h-2 w-2">
                                         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -97,12 +97,12 @@
                                     </span>
                                     <span>Antrean: <strong class="font-mono">{{ $activeQueueCount }}</strong> order</span>
                                 </span>
-                                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-[11px] font-semibold text-sky-900">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-[11px] font-semibold text-sky-900 leading-snug">
                                     Antar Kampus: Poltekmi &amp; Polman Majalengka
                                 </span>
                             </div>
 
-                            <h1 class="text-2xl sm:text-3xl lg:text-[34px] font-extrabold tracking-tight text-[#141619] leading-[1.18]">
+                            <h1 class="text-[22px] sm:text-3xl lg:text-[34px] font-bold tracking-normal text-[#141619] leading-[1.38] sm:leading-[1.28]">
                                 {{ $setting->store_tagline ?: 'Cetak Dokumen Cepat & Rapi via WhatsApp' }}
                             </h1>
                         </div>
@@ -115,22 +115,22 @@
                         </div>
                     </div>
 
-                    <p class="text-xs sm:text-sm text-[#575B64] leading-relaxed">
-                        Kirim file PDF, Word, atau foto ke WhatsApp untuk order otomatis dengan Asisten AI, hitung perkiraan biaya di kalkulator, atau masukkan kode order untuk lacak antrean.
+                    <p class="text-[13px] sm:text-sm text-[#575B64] text-justify tracking-normal leading-[1.8]">
+                        Kirim file PDF, Word, atau foto ke WhatsApp untuk order otomatis dengan Asisten AI, hitung perkiraan biaya di kalkulator, atau pantau status antrean langsung di web.
                     </p>
 
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-[#4B5058]">
-                        <span class="inline-flex items-center gap-1.5">
+                    <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#4B5058]">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F8F7F3] border border-[#EAE8E1]">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                             Asisten AI WA 24 Jam
                         </span>
-                        <span class="inline-flex items-center gap-1.5">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F8F7F3] border border-[#EAE8E1]">
                             <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
                             Hitung Biaya Instan
                         </span>
-                        <span class="inline-flex items-center gap-1.5">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F8F7F3] border border-[#EAE8E1]">
                             <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                            Lacak Progres Real-Time
+                            Lacak Antrean Real-Time
                         </span>
                     </div>
 
@@ -530,7 +530,7 @@
                     <div class="space-y-3">
                         <h2 class="text-sm font-bold text-[#141619] border-b border-[#EFECE5] pb-2.5">Cara Order &amp; Lokasi Pengambilan</h2>
 
-                        <ol class="space-y-2 text-xs text-[#4B5058] list-decimal list-inside leading-relaxed">
+                        <ol class="space-y-2.5 text-xs text-[#4B5058] list-decimal list-inside leading-[1.75] text-justify">
                             <li>Kirim file PDF / DOCX / gambar langsung ke WhatsApp — Asisten AI melayani santai tanpa harus hafal format khusus.</li>
                             <li>Sebutkan pilihan kertas, warna, jumlah rangkap, finishing, atau pengantaran kampus lalu konfirmasi <strong>OKE / FIX</strong>.</li>
                             <li>Terima kode order &amp; QRIS/rekening otomatis, lalu pantau progres antrean di halaman web ini.</li>
