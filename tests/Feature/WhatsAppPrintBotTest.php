@@ -83,6 +83,15 @@ class WhatsAppPrintBotTest extends TestCase
         $this->assertStringContainsString('simulasi estimasi', $prices->json('reply'));
         $this->assertStringContainsString('Ketik *0* atau *MENU*', $prices->json('reply'));
 
+        // General fallback message also preserves menu 1-5 alongside AI intro
+        $fallback = $this->postJson('/api/whatsapp/webhook', [
+            'from' => '628123456789',
+            'name' => 'Andi',
+            'message' => 'kalau kertas warna warni gimana ya',
+        ])->assertStatus(200);
+        $this->assertStringContainsString('[1] Kirim File & Order Print', (string) $fallback->json('reply'));
+        $this->assertStringContainsString('[5] Chat dengan Admin (Operator Manusia)', (string) $fallback->json('reply'));
+
         // Choosing option 4 shows payment instructions + back to menu hint
         Setting::current()->update([
             'qris_image_path' => 'qris/toko-qris.png',

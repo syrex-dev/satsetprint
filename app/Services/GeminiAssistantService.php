@@ -300,7 +300,7 @@ class GeminiAssistantService
             ->where('created_at', '>=', now()->subHours(6))
             ->exists();
         $introFlag = $isFirstIntro
-            ? "YA (perkenalkan dirimu di sapaan awal sebagai Asisten AI resmi {$storeName} bukan admin langsung, sampaikan bahwa chat santai sehari-hari langsung dipahami tanpa harus terpaku shortcut, sisipkan singkat website {$webUrl} beserta fungsinya untuk cek tarif/hitung simulasi harga & lacak antrean, dan info bisa ketik *ADMIN* jika butuh operator)"
+            ? "YA (perkenalkan dirimu di sapaan awal sebagai Asisten AI resmi {$storeName} bukan admin langsung, sampaikan bahwa chat santai sehari-hari langsung dipahami tanpa harus terpaku shortcut, sisipkan singkat website {$webUrl} beserta fungsinya untuk cek tarif/hitung simulasi harga & lacak antrean, dan sertakan menu cepat [1] Kirim File & Order Print, [2] Cek Daftar Harga, [3] Cek Status Antrean, [4] Pembayaran & Konfirmasi Transfer, [5] Chat dengan Admin)"
             : 'TIDAK (lanjutkan obrolan natural tanpa mengulang perkenalan, kecuali pembeli bertanya apakah kamu AI/bot/admin atau tanya soal website)';
 
         return <<<PROMPT

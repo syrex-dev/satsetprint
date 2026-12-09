@@ -1678,14 +1678,19 @@ class WhatsAppBotService
             ."Perkenalkan, saya *Asisten AI {$storeName}* 🤖 yang bertugas membantu melayani pemesanan print Anda (bukan admin manusia langsung).\n"
             ."Gak perlu terpaku shortcut — ngobrol santai pakai bahasa sehari-hari (Indonesia/Sunda) juga langsung saya pahami kok!\n\n"
             ."Langsung kirim file *PDF / DOCX / foto* di chat ini, tanya apa saja bebas, atau pilih menu cepat:\n\n"
-            ."*[1] Kirim File & Order Print*\n"
-            ."*[2] Cek Daftar Harga*\n"
-            ."*[3] Cek Status Antrean*\n"
-            ."*[4] Pembayaran & Konfirmasi Transfer*\n"
-            ."*[5] Chat dengan Admin (Operator Manusia)*\n\n"
+            .$this->quickMenuOptionsBlock()."\n\n"
             ."🌐 *Web {$storeName}:* {$webUrl}\n"
             ."_Fungsi web: cek tarif, hitung simulasi estimasi harga cetak, & lacak antrean order._\n\n"
             .'_Balas angka *1–5*, ketik *HARGA*, *CEK*, *BAYAR*, atau *ADMIN* kapan saja untuk bicara dengan operator._';
+    }
+
+    protected function quickMenuOptionsBlock(): string
+    {
+        return "*[1] Kirim File & Order Print*\n"
+            ."*[2] Cek Daftar Harga*\n"
+            ."*[3] Cek Status Antrean*\n"
+            ."*[4] Pembayaran & Konfirmasi Transfer*\n"
+            .'*[5] Chat dengan Admin (Operator Manusia)*';
     }
 
     protected function publicWebUrl(): string
@@ -1761,9 +1766,10 @@ class WhatsAppBotService
 
         return "Halo Kak {$firstName}! Saya *Asisten AI {$storeName}* 🤖 yang bertugas melayani pesanan print Anda (bukan admin manusia langsung).\n\n"
             ."Gak perlu terpaku shortcut — ngobrol santai pakai bahasa sehari-hari juga langsung saya pahami kok.\n\n"
-            ."Langsung kirim *file PDF / DOCX / foto* di chat ini untuk order print, tanya apa saja bebas, atau kunjungi web kami:\n"
+            ."Langsung kirim *file PDF / DOCX / foto* di chat ini untuk order print, tanya apa saja bebas, atau pilih menu:\n\n"
+            .$this->quickMenuOptionsBlock()."\n\n"
             ."🌐 {$webUrl} _(cek tarif, hitung simulasi biaya & lacak antrean)_\n\n"
-            .'_Menu cepat: *MENU*, *HARGA*, *CEK*, *BAYAR*, atau *ADMIN* untuk operator._';
+            .'_Balas angka *1–5*, atau ketik *MENU*, *HARGA*, *CEK*, *BAYAR*, atau *ADMIN* untuk operator._';
     }
 
     protected function startHumanHandoffFlow(WaChatSession $session, string $phone, string $name, string $text, string $storeName): array
